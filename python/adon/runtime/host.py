@@ -47,19 +47,28 @@ class InMemorySink:
 
 
 def load_screen_class(project_dir: str | Path, screen_name: str = "index") -> type[Screen]:
-    """Import ``screens/<screen_name>.py`` and return its ``Screen`` subclass."""
+    """Import ``screens/<screen_name>.py`` (or compiled ``.pyc``) and return its ``Screen`` subclass."""
+    import importlib.machinery
+
     root = Path(project_dir).resolve()
-    screen_file = root / "screens" / f"{screen_name}.py"
-    if not screen_file.is_file():
-        raise FileNotFoundError(f"missing screen module `{screen_file}`")
+    py_file = root / "screens" / f"{screen_name}.py"
+    pyc_file = root / "screens" / f"{screen_name}.pyc"
+    if not py_file.is_file() and not pyc_file.is_file():
+        raise FileNotFoundError(f"missing screen module `{py_file}`")
 
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
 
-    mod_name = f"_adon_screen_{screen_name}_{abs(hash(str(screen_file)))}"
-    spec = importlib.util.spec_from_file_location(mod_name, screen_file)
+    target = py_file if py_file.is_file() else pyc_file
+    mod_name = f"_adon_screen_{screen_name}_{abs(hash(str(target)))}"
+    if py_file.is_file():
+        spec = importlib.util.spec_from_file_location(mod_name, py_file)
+    else:
+        loader = importlib.machinery.SourcelessFileLoader(mod_name, str(pyc_file))
+        spec = importlib.util.spec_from_loader(mod_name, loader)
+
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot create import spec for `{screen_file}`")
+        raise ImportError(f"cannot create import spec for `{target}`")
     module = importlib.util.module_from_spec(spec)
     sys.modules[mod_name] = module
     spec.loader.exec_module(module)
@@ -68,7 +77,7 @@ def load_screen_class(project_dir: str | Path, screen_name: str = "index") -> ty
         if obj is not Screen and issubclass(obj, Screen) and obj.__module__ == module.__name__:
             return obj
 
-    raise LookupError(f"no `Screen` subclass found in `{screen_file}`")
+    raise LookupError(f"no `Screen` subclass found in `{target}`")
 
 
 class ScreenHost:

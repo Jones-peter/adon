@@ -1,0 +1,75 @@
+name: Android CI & APK Smoke Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.*"
+      - "crates/**"
+      - "platforms/android/**"
+      - "python/adon/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "Cargo.*"
+      - "crates/**"
+      - "platforms/android/**"
+      - "python/adon/**"
+      - ".github/workflows/android.yml"
+
+jobs:
+  android-native-and-apk:
+    name: Build Android Shared Libraries & Counter APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+
+      - name: Install Rust Android Targets & cargo-ndk
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Cross-compile libadon_android.so (arm64-v8a & x86_64)
+        run: |
+          mkdir -p platforms/android/app/src/main/jniLibs
+          cargo ndk -t arm64-v8a -t x86_64 -o platforms/android/app/src/main/jniLibs build \
+            --manifest-path platforms/android/rust/Cargo.toml \
+            --no-default-features \
+            --release
+
+      - name: Stage examples/counter Android Project & Bundle
+        run: |
+          cargo build --release -p adon-cli
+          ./target/release/adon build android examples/counter --stage-only --out build/android_counter
+          cp -r platforms/android/app/src/main/jniLibs build/android_counter/app/src/main/
+
+      - name: Setup Gradle & Build Debug APK
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - run: gradle assembleDebug --no-daemon
+        working-directory: build/android_counter
+
+      - name: Upload Counter Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: adon-counter-debug-apk
+          path: build/android_counter/app/build/outputs/apk/debug/*.apk

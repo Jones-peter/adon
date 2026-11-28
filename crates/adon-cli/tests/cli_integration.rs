@@ -74,3 +74,59 @@ fn check_busy_python_example_and_run_help_succeed() {
     assert!(out_run_help.status.success());
     assert!(String::from_utf8_lossy(&out_run_help.stdout).contains("adon run"));
 }
+
+#[test]
+fn build_android_stage_only_packages_counter_bundle_and_manifest() {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let stage_out = temp_dir("android_stage");
+
+    let out = Command::new(adon_bin())
+        .args([
+            "build",
+            "android",
+            repo_root.join("examples/counter").to_str().unwrap(),
+            "--stage-only",
+            "--out",
+            stage_out.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "build android --stage-only failed:\nstdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let assets = stage_out.join("app/src/main/assets/adon");
+    assert!(assets.join("app_bundle.json").is_file());
+    assert!(assets.join("adon_app.zip").is_file());
+    assert!(fs::metadata(assets.join("adon_app.zip")).unwrap().len() > 200);
+    assert!(assets.join("manifest.json").is_file());
+
+    let app_cfg = fs::read_to_string(stage_out.join("app/app_config.gradle.kts")).unwrap();
+    assert!(app_cfg.contains("dev.adon.examples.counter"));
+    assert!(stage_out.join("app/src/main/kotlin/dev/adon/host/AdonActivity.kt").is_file());
+    assert!(stage_out.join("app/src/main/AndroidManifest.xml").is_file());
+
+    let _ = fs::remove_dir_all(&stage_out);
+}
+
+#[test]
+fn build_android_rejects_forbidden_db_driver_import() {
+    let dir = temp_dir("bad_mobile_import");
+    let app = dir.join("badapp");
+    Command::new(adon_bin()).args(["new", app.to_str().unwrap()]).output().unwrap();
+
+    fs::write(
+        app.join("screens/index.py"),
+        "import psycopg2\nfrom adon import Screen\nclass Index(Screen):\n    pass\n",
+    )
+    .unwrap();
+    let out =
+        Command::new(adon_bin()).args(["build", "android", app.to_str().unwrap(), "--stage-only"]).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("psycopg2"));
+
+    let _ = fs::remove_dir_all(&dir);
+}

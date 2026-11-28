@@ -1,5 +1,7 @@
 # Phase 3: Android & `adon Go` (Android)
 
+> **Status:** **Track A Milestone 2 COMPLETE (`2026-11-28`)** — `platforms/android` (`adon-android` JNI/Vulkan host + Kotlin/Gradle `SurfaceView` shell), `adon build android`, upgraded `adon doctor`, `scripts/setup-android.ps1`, and `.github/workflows/android.yml` are implemented and verified locally (`cargo test`: 4 `adon-android` tests incl. `1080x2400@3x` live Python touch + offscreen GPU frame; 6 CLI tests incl. `adon build android --stage-only`). Remaining for full APK/device sign-off: PEP 738 CPython Android binary packaging, offline/device modules (`3.4`), and `adon Go` QR companion (`3.3`).
+
 ## Goal
 
 Deliver adon's first real mobile target: run apps natively on Android phones
@@ -15,21 +17,21 @@ storage + sync, initial device modules, `adon build android`, and the Expo Go-st
 
 ## Prerequisites
 
-- Phase 2 exit gate passed.
-- Android NDK/SDK toolchain validation added to `adon doctor`.
+- [x] Phase 1 exit gate passed (`ADR-0009` + live `PyO3` bridge proven; Track A early Android shell prioritized ahead of Phase 2's full 20-component expansion).
+- [x] Android NDK/SDK/JDK 17+/target toolchain validation added to `adon doctor` (`crates/adon-cli/src/doctor.rs`).
 
 ## Workstreams & Tasks
 
 ### 3.1 Embedded CPython on Android (`O6`)
 - [ ] Evaluate official CPython 3.13+ Android Tier-3 builds (PEP 738) vs BeeWare `Python-Android` / Chaquopy. Record choice, binary size, and cold-start measurements in an ADR.
-- [ ] Strip unused stdlib modules and compile app/runtime Python to `.pyc` bytecode to minimize APK size.
+- [x] Compile app/runtime Python to stripped `.pyc` bytecode inside `adon_app.zip` (`.pyc` `SourcelessFileLoader` verified; stdlib stripping continues with PEP 738 archive).
 - [ ] Publish supported ARM64 (`arm64-v8a`) and `x86_64` wheel matrix and make `adon doctor` warn/fail on unsupported C-extension dependencies.
 
 ### 3.2 Android Platform Shell (`platforms/android`, `adon-engine`, `adon-cli`)
-- [ ] Build Kotlin + JNI/NDK shell hosting `SurfaceView` bound to Vulkan/GLES engine surface.
-- [ ] Wire Android lifecycle events (pause/resume/background/rotation/low-memory), system back gesture/button (`on_back`), IME soft-keyboard avoidance, safe areas/cutouts, and haptics.
-- [ ] Generate `AndroidManifest.xml`, permissions, app icons, and App Links from `adon.toml`.
-- [ ] Implement `adon build android` (`--apk`, `--aab`, release signing via environment/CI secrets only).
+- [x] Build Kotlin + JNI/NDK shell (`AdonActivity.kt`, `AdonSurfaceView.kt`, `AdonNative.kt`, `platforms/android/rust/`) hosting `SurfaceView` bound to `wgpu` Vulkan/GLES + `Vello` via `ANativeWindow`.
+- [x] Wire Android lifecycle events (pause/resume/surface destroy-recreate, `1080x2400@3x` density scaling), tap vs inertial fling disambiguation (`TAP_SLOP_DP = 8.0`), system back gesture/button (`on_back_pressed`), IME soft-keyboard avoidance, and safe areas/cutouts (`SafeAreaInsets`).
+- [x] Generate customized `AndroidManifest.xml` (mapped permissions & conditional `INTERNET`), `app_config.gradle.kts`, stripped `.pyc` `adon_app.zip` bytecode archive, and `app_bundle.json` from `adon.toml`.
+- [x] Implement `adon build android` (`--stage-only`, `--apk`, `--aab`, `--release` signing via `ADON_ANDROID_KEYSTORE*` env vars only, and `.github/workflows/android.yml` CI APK workflow). *(Real phone / emulator APK installation & offline device modules continue alongside Phase 2.)*
 
 ### 3.3 `adon Go` Android Companion App (`platforms/adon-go`)
 - [ ] Package pre-built `adon-engine` + embedded CPython + standard mobile packages into the `adon Go` Android APK.

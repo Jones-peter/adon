@@ -7,6 +7,10 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Track A Milestone 2 — Android Platform Core (`platforms/android`, `adon-cli` Packager, & CI):**
+  - `platforms/android/rust` (`adon-android`): implemented platform-neutral `AndroidEngineHost` (tap vs inertial scroll fling disambiguation, `SafeAreaInsets` + IME resize, surface destroy/recreate preservation, live Python counter touch + `1080x2400@3x` offscreen Vulkan frame test) and `jni_bridge.rs` (`ANativeWindow` + `wgpu` + `Vello` + `TextureBlitter` + `queue.present`).
+  - `platforms/android` Kotlin/Gradle Shell: added `AdonActivity.kt`, `AdonSurfaceView.kt` (`Choreographer`, `WindowInsetsCompat`), `AdonNative.kt`, and environment-variable release signing Gradle config.
+  - `adon-cli` (`build.rs`, `doctor.rs`) & `python/adon`: added `adon build android` (`--stage-only`, mobile security audit banning DB drivers/`tkinter`, stripped `.pyc` `adon_app.zip` bundler + `.pyc` `SourcelessFileLoader`, customized `AndroidManifest.xml`), JDK 17+ / NDK / target checks in `adon doctor`, `scripts/setup-android.ps1`, and `.github/workflows/android.yml`.
 - **Phase 1 Core Proof (Compiled Blueprint IR + Live Embedded `PyO3` Bridge + `adon run` + `counter-busy-python`):**
   - `adon-compiler`: added `ir.rs` (`CompiledScreen`, `CompiledNode`, `compile_screen`, `compile_project_screen`) resolving `:root` `$tokens`, selectors, `:hover`/`:pressed` overrides, `{expr}` templates, `widget_ids`, and event handlers.
   - `adon-engine`: split layout vs paint dirty tracking (`layout_version` + `LayoutCache`), added `enabled`/`opacity` support and centered `Button` text rendering, and added pure-Rust `Animator` / `SpringState` physics (`anim.rs`).

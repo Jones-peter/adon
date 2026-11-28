@@ -7,6 +7,9 @@ All notable changes are recorded here using
 ## Unreleased
 
 ### Added
+- **Android Platform Core (`platforms/android`, `adon build android`, & CI):**
+  - Added pure-Rust `AndroidEngineHost` (`adon-android`, handling `1080x2400@3x` density, tap vs scroll fling momentum, safe-area/IME insets, and surface destroy/recreate preservation) and Android `ANativeWindow` + `wgpu`/`Vello` JNI bridge alongside `AdonActivity.kt` / `AdonSurfaceView.kt`.
+  - Added `adon build android` (mobile DB/desktop import safety audit, compiled `app_bundle.json`, stripped `.pyc` bytecode `adon_app.zip`, customized `AndroidManifest.xml`, and `--stage-only` support), JDK 17+ / NDK checks in `adon doctor`, `scripts/setup-android.ps1`, and `.github/workflows/android.yml`.
 - **Phase 1 Core Proof (Live Compiler → GPU → Embedded Python Bridge & `adon run`):**
   - Compiled `.adon` + `.adon.css` blueprint IR (`ir.rs`) with `$token` resolution, `{expr}` bindings, and event maps rendered through `adon-engine` (`LayoutCache`, `Animator` springs, opacity/enabled controls).
   - Added safe zero-`eval` `ScreenHost` + `PyO3` `LiveAppSession` (`0.219 ms` warm tap latency, `1,000`-mutation batch coalescing in `1.028 ms`, and **0 dropped GPU frames** at `0.939 ms` avg during heavy Python worker activity in `examples/counter-busy-python`).

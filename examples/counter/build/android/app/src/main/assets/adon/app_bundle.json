@@ -1,0 +1,111 @@
+{
+  "protocol_version": 1,
+  "app_name": "Counter",
+  "app_id": "dev.adon.examples.counter",
+  "version": "0.1.0",
+  "entry": "index",
+  "screens": {
+    "index": {
+      "title": "Counter",
+      "root": 1,
+      "nodes": [
+        {
+          "id": 1,
+          "tag": "Screen",
+          "widget_id": null,
+          "classes": [],
+          "kind": null,
+          "mode": "adaptive",
+          "text_parts": [],
+          "attrs": {},
+          "events": {},
+          "children": [
+            2
+          ],
+          "style": {},
+          "hover_style": {},
+          "pressed_style": {}
+        },
+        {
+          "id": 2,
+          "tag": "Column",
+          "widget_id": null,
+          "classes": [
+            "page"
+          ],
+          "kind": null,
+          "mode": "adaptive",
+          "text_parts": [],
+          "attrs": {},
+          "events": {},
+          "children": [
+            3,
+            4
+          ],
+          "style": {
+            "gap": "16",
+            "padding": "24"
+          },
+          "hover_style": {},
+          "pressed_style": {}
+        },
+        {
+          "id": 3,
+          "tag": "Text",
+          "widget_id": "count_label",
+          "classes": [
+            "title"
+          ],
+          "kind": null,
+          "mode": "adaptive",
+          "text_parts": [
+            {
+              "Text": "Count: "
+            },
+            {
+              "Binding": "count"
+            }
+          ],
+          "attrs": {},
+          "events": {},
+          "children": [],
+          "style": {
+            "font-size": "28"
+          },
+          "hover_style": {},
+          "pressed_style": {}
+        },
+        {
+          "id": 4,
+          "tag": "Button",
+          "widget_id": "inc_btn",
+          "classes": [],
+          "kind": "primary",
+          "mode": "adaptive",
+          "text_parts": [
+            {
+              "Text": "Add one"
+            }
+          ],
+          "attrs": {},
+          "events": {
+            "on_tap": "increment"
+          },
+          "children": [],
+          "style": {},
+          "hover_style": {},
+          "pressed_style": {}
+        }
+      ],
+      "widget_ids": {
+        "count_label": 3,
+        "inc_btn": 4
+      },
+      "tokens": {
+        "$primary": "#4f46e5",
+        "$radius": "12",
+        "$surface": "#ffffff"
+      }
+    }
+  }
+}

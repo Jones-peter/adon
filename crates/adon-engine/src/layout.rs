@@ -116,6 +116,12 @@ impl LayoutCache {
         self.has_cached = false;
     }
 
+    /// Borrows the most recently computed layout rectangles.
+    #[must_use]
+    pub fn rects(&self) -> &HashMap<NodeId, LayoutRect> {
+        &self.rects
+    }
+
     /// Returns cached layout rects when `(tree.layout_version, width, height)` is unchanged.
     pub fn compute(
         &mut self,

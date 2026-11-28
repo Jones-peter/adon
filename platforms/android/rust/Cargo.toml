@@ -1,0 +1,29 @@
+[package]
+name = "adon-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "adon_android"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["python"]
+python = ["adon-runtime/python"]
+
+[dependencies]
+adon-compiler = { path = "../../../crates/adon-compiler" }
+adon-engine = { path = "../../../crates/adon-engine", features = ["gpu"] }
+adon-runtime = { path = "../../../crates/adon-runtime" }
+pollster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.14"
+jni = "0.21"
+log = "0.4"
+ndk = "0.9"
+raw-window-handle = "0.6"

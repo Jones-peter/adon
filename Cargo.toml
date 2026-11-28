@@ -6,6 +6,7 @@ members = [
     "crates/adon-runtime",
     "crates/adon-cli",
     "platforms/desktop",
+    "platforms/android/rust",
 ]
 
 [workspace.package]

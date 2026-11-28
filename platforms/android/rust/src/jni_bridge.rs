@@ -1,0 +1,353 @@
+//! Android JNI entrypoint binding Kotlin `SurfaceView`, `Choreographer`,
+//! `MotionEvent`, and `WindowInsets` directly into `wgpu` + `Vello` and [`AndroidEngineHost`].
+
+use crate::host::{AndroidEngineHost, SafeAreaInsets, TouchAction};
+use adon_engine::gpu::{create_instance, request_adapter, request_device, wgpu, WgpuVelloBackend};
+use jni::objects::{JClass, JObject, JString};
+use jni::sys::{jboolean, jdouble, jfloat, jint, jlong, JNI_FALSE, JNI_TRUE};
+use jni::JNIEnv;
+use ndk::native_window::NativeWindow;
+use raw_window_handle::{AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle};
+use std::fs;
+use std::path::PathBuf;
+use std::ptr::NonNull;
+use std::sync::Once;
+
+static LOGGER_INIT: Once = Once::new();
+
+fn init_logger() {
+    LOGGER_INIT.call_once(|| {
+        android_logger::init_once(
+            android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("adon-engine"),
+        );
+    });
+}
+
+struct AndroidSurfaceGpu {
+    _window: NativeWindow,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    target_tex: wgpu::Texture,
+    target_view: wgpu::TextureView,
+    blitter: wgpu::util::TextureBlitter,
+    backend: WgpuVelloBackend,
+}
+
+impl AndroidSurfaceGpu {
+    fn create_vello_target(device: &wgpu::Device, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("adon-android-vello-target"),
+            size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+        });
+        let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+        (tex, view)
+    }
+
+    fn new(instance: &wgpu::Instance, window: NativeWindow, width: u32, height: u32) -> Result<Self, String> {
+        let win_ptr =
+            NonNull::new(window.ptr().as_ptr().cast()).ok_or_else(|| "null ANativeWindow pointer".to_owned())?;
+        let target = wgpu::SurfaceTargetUnsafe::RawHandle {
+            raw_display_handle: RawDisplayHandle::Android(AndroidDisplayHandle::new()),
+            raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(win_ptr)),
+        };
+        let surface = unsafe {
+            instance.create_surface_unsafe(target).map_err(|e| format!("failed to create Android wgpu surface: {e}"))?
+        };
+        let adapter = pollster::block_on(request_adapter(instance, Some(&surface)))?;
+        let (device, queue) = pollster::block_on(request_device(&adapter))?;
+
+        let caps = surface.get_capabilities(&adapter);
+        let format = caps
+            .formats
+            .iter()
+            .copied()
+            .find(|f| !f.is_srgb() && matches!(f, wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm))
+            .or_else(|| caps.formats.first().copied())
+            .ok_or_else(|| "Android surface reported no formats".to_owned())?;
+
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: width.max(1),
+            height: height.max(1),
+            present_mode: wgpu::PresentMode::AutoVsync,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: vec![],
+        };
+        surface.configure(&device, &config);
+
+        let (target_tex, target_view) = Self::create_vello_target(&device, config.width, config.height);
+        let blitter = wgpu::util::TextureBlitter::new(&device, format);
+        let backend = WgpuVelloBackend::new_with_device(adapter, device, queue)?;
+
+        Ok(Self { _window: window, surface, config, target_tex, target_view, blitter, backend })
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        let w = width.max(1);
+        let h = height.max(1);
+        if self.config.width == w && self.config.height == h {
+            return;
+        }
+        self.config.width = w;
+        self.config.height = h;
+        self.surface.configure(self.backend.device(), &self.config);
+        let (tex, view) = Self::create_vello_target(self.backend.device(), w, h);
+        self.target_tex = tex;
+        self.target_view = view;
+    }
+
+    fn render(&mut self, host: &mut AndroidEngineHost, dt_sec: f32) -> Result<bool, String> {
+        let base_color = host.base_color();
+        let scale = f64::from(self.config.width as f32 / host.logical_size().0.max(1.0));
+        let keep_animating = host.step_frame(dt_sec)?;
+        let _ = self.backend.encode_scene(&host.tree, host.layout_cache.rects(), &mut host.text_engine, scale.max(0.5));
+        self.backend.render_to_texture_view(&self.target_view, self.config.width, self.config.height, base_color)?;
+
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(f) => f,
+            wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
+                self.surface.configure(self.backend.device(), &self.config);
+                f
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(self.backend.device(), &self.config);
+                return Ok(true);
+            }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(keep_animating);
+            }
+            other => {
+                log::warn!("Android surface acquire skipped: {other:?}");
+                return Ok(false);
+            }
+        };
+
+        let surface_view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .backend
+            .device()
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("adon-android-blit") });
+        self.blitter.copy(self.backend.device(), &mut encoder, &self.target_view, &surface_view);
+        self.backend.queue().submit(Some(encoder.finish()));
+        self.backend.queue().present(frame);
+        Ok(keep_animating)
+    }
+}
+
+struct AndroidGpuRuntime {
+    host: AndroidEngineHost,
+    instance: wgpu::Instance,
+    surface_gpu: Option<AndroidSurfaceGpu>,
+}
+
+impl AndroidGpuRuntime {
+    fn from_handle<'a>(handle: jlong) -> Option<&'a mut Self> {
+        (handle != 0).then(|| unsafe { &mut *(handle as *mut Self) })
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeCreate(
+    mut env: JNIEnv,
+    _class: JClass,
+    assets_dir: JString,
+    screen_name: JString,
+) -> jlong {
+    init_logger();
+    let dir: String = env.get_string(&assets_dir).map(Into::into).unwrap_or_default();
+    let screen: String = env.get_string(&screen_name).map(Into::into).unwrap_or_else(|_| "index".to_owned());
+    let base = PathBuf::from(&dir);
+
+    #[cfg(feature = "python")]
+    let host_res = if base.join("screens").join(format!("{screen}.py")).is_file() {
+        AndroidEngineHost::start_live(&base, &screen, None)
+    } else {
+        fs::read_to_string(base.join("app_bundle.json"))
+            .map_err(|e| format!("failed to read app_bundle.json: {e}"))
+            .and_then(|json| AndroidEngineHost::from_bundle_json(&json))
+    };
+
+    #[cfg(not(feature = "python"))]
+    let host_res = fs::read_to_string(base.join("app_bundle.json"))
+        .map_err(|e| format!("failed to read app_bundle.json: {e}"))
+        .and_then(|json| AndroidEngineHost::from_bundle_json(&json));
+
+    match host_res {
+        Ok(host) => {
+            let rt = Box::new(AndroidGpuRuntime { host, instance: create_instance(), surface_gpu: None });
+            Box::into_raw(rt) as jlong
+        }
+        Err(err) => {
+            log::error!("adon nativeCreate failed: {err}");
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeDestroy(_env: JNIEnv, _class: JClass, handle: jlong) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut AndroidGpuRuntime));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceCreated(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    surface_obj: JObject,
+    width: jint,
+    height: jint,
+    density: jfloat,
+) {
+    let Some(rt) = AndroidGpuRuntime::from_handle(handle) else {
+        return;
+    };
+    let w = width.max(1) as u32;
+    let h = height.max(1) as u32;
+    rt.host.on_surface_created(w, h, density);
+
+    let win_opt = unsafe { NativeWindow::from_surface(env.get_native_interface(), surface_obj.as_raw()) };
+    if let Some(window) = win_opt {
+        match AndroidSurfaceGpu::new(&rt.instance, window, w, h) {
+            Ok(gpu) => rt.surface_gpu = Some(gpu),
+            Err(err) => log::error!("AndroidSurfaceGpu init failed: {err}"),
+        }
+    } else {
+        log::error!("NativeWindow::from_surface returned null");
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceChanged(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    width: jint,
+    height: jint,
+    density: jfloat,
+) {
+    let Some(rt) = AndroidGpuRuntime::from_handle(handle) else {
+        return;
+    };
+    let w = width.max(1) as u32;
+    let h = height.max(1) as u32;
+    rt.host.on_surface_resized(w, h, density);
+    if let Some(gpu) = rt.surface_gpu.as_mut() {
+        gpu.resize(w, h);
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceDestroyed(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    if let Some(rt) = AndroidGpuRuntime::from_handle(handle) {
+        rt.surface_gpu = None;
+        rt.host.on_surface_destroyed();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnTouch(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    action: jint,
+    pointer_id: jint,
+    x: jfloat,
+    y: jfloat,
+    time_sec: jdouble,
+) {
+    let Some(rt) = AndroidGpuRuntime::from_handle(handle) else {
+        return;
+    };
+    let act = match action {
+        0 => TouchAction::Down,
+        1 => TouchAction::Up,
+        2 => TouchAction::Move,
+        _ => TouchAction::Cancel,
+    };
+    let _ = rt.host.on_touch(act, pointer_id, x, y, time_sec);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnInsetsChanged(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    top: jfloat,
+    right: jfloat,
+    bottom: jfloat,
+    left: jfloat,
+    ime_bottom: jfloat,
+) {
+    if let Some(rt) = AndroidGpuRuntime::from_handle(handle) {
+        rt.host.on_insets_changed(SafeAreaInsets { top, right, bottom, left, ime_bottom });
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnBackPressed(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jboolean {
+    let handled = AndroidGpuRuntime::from_handle(handle).is_some_and(|rt| rt.host.on_back_pressed());
+    if handled {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnPause(_env: JNIEnv, _class: JClass, handle: jlong) {
+    if let Some(rt) = AndroidGpuRuntime::from_handle(handle) {
+        rt.host.on_pause();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnResume(_env: JNIEnv, _class: JClass, handle: jlong) {
+    if let Some(rt) = AndroidGpuRuntime::from_handle(handle) {
+        rt.host.on_resume();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_adon_host_AdonNative_nativeRenderFrame(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    dt_sec: jfloat,
+) -> jboolean {
+    let Some(rt) = AndroidGpuRuntime::from_handle(handle) else {
+        return JNI_FALSE;
+    };
+    let Some(gpu) = rt.surface_gpu.as_mut() else {
+        return JNI_FALSE;
+    };
+    match gpu.render(&mut rt.host, dt_sec) {
+        Ok(true) => JNI_TRUE,
+        Ok(false) => JNI_FALSE,
+        Err(err) => {
+            log::error!("Android render error: {err}");
+            JNI_FALSE
+        }
+    }
+}

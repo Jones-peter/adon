@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+mod build;
 mod check;
 mod doctor;
 mod new;
@@ -22,6 +23,7 @@ COMMANDS:
     new <name>          Scaffold a new 4-file adon project
     check [path]        Validate adon.toml, .adon markup, .adon.css, and pairings
     run [path]          Check and launch an adon app in the local GPU harness
+    build <target>      Stage or build platform artifacts (e.g. `adon build android`)
     doctor              Check local toolchains, SDK readiness, and mobile targets
     version             Print version information
     help                Print this help message
@@ -53,6 +55,7 @@ fn main() {
         "new" => new::run(&args[1..]),
         "check" => check::run(&args[1..]),
         "run" => run::run(&args[1..]),
+        "build" => build::run(&args[1..]),
         "doctor" => doctor::run(&args[1..]),
         unknown => {
             eprintln!("error: unknown command `{unknown}`\n  help: run `adon --help` to see available commands");

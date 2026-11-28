@@ -1,5 +1,7 @@
 use serde::Serialize;
 use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Serialize)]
@@ -27,6 +29,98 @@ fn probe(cmd: &str, args: &[&str]) -> Option<String> {
     } else {
         Some(text)
     }
+}
+
+fn detect_jdk() -> (bool, String) {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(jh) = env::var("JAVA_HOME") {
+        candidates.push(PathBuf::from(jh));
+    }
+    for base in [
+        r"C:\Program Files\Microsoft",
+        r"C:\Program Files\Eclipse Adoptium",
+        r"C:\Program Files\Android\Android Studio",
+        "/usr/lib/jvm",
+    ] {
+        let base_path = Path::new(base);
+        if let Ok(entries) = fs::read_dir(base_path) {
+            for e in entries.filter_map(Result::ok) {
+                let p = e.path();
+                if p.is_dir() {
+                    candidates.push(p);
+                }
+            }
+        }
+        if base_path.join("jbr").is_dir() {
+            candidates.push(base_path.join("jbr"));
+        }
+    }
+
+    let java_bin = if cfg!(windows) { "java.exe" } else { "java" };
+    let mut old_jdk: Option<String> = None;
+    for root in candidates {
+        let exe = root.join("bin").join(java_bin);
+        if exe.is_file() {
+            if let Some(ver) = probe(exe.to_str().unwrap_or("java"), &["-version"]) {
+                let first = ver.lines().next().unwrap_or("JDK found").to_owned();
+                let major = parse_java_major(&first).unwrap_or(0);
+                if major >= 17 {
+                    return (true, format!("{first} at {}", root.display()));
+                }
+                old_jdk.get_or_insert_with(|| format!("{first} at {} — need JDK 17+ for Gradle/AGP 8.7", root.display()));
+            }
+        }
+    }
+
+    if let Some(found) = old_jdk {
+        return (false, found);
+    }
+
+    (
+        false,
+        "JDK 17+ not configured in JAVA_HOME (needed for local Gradle builds; GitHub Actions builds APKs automatically)"
+            .to_owned(),
+    )
+}
+
+fn parse_java_major(version_line: &str) -> Option<u32> {
+    let quoted = version_line.split('"').nth(1)?;
+    let first_part = quoted.split('.').next()?;
+    let major: u32 = first_part.parse().ok()?;
+    if major == 1 {
+        quoted.split('.').nth(1)?.parse().ok()
+    } else {
+        Some(major)
+    }
+}
+
+fn detect_android_sdk() -> Option<PathBuf> {
+    for var in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Ok(p) = env::var(var) {
+            let pb = PathBuf::from(p);
+            if pb.is_dir() {
+                return Some(pb);
+            }
+        }
+    }
+    if let Ok(local) = env::var("LOCALAPPDATA") {
+        let pb = PathBuf::from(local).join("Android").join("Sdk");
+        if pb.is_dir() {
+            return Some(pb);
+        }
+    }
+    None
+}
+
+fn latest_dir_entry(dir: &Path) -> Option<String> {
+    let mut items: Vec<String> = fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    items.sort();
+    items.pop()
 }
 
 pub fn run(args: &[String]) -> i32 {
@@ -59,20 +153,47 @@ pub fn run(args: &[String]) -> i32 {
         }),
     });
 
-    let adb_ver = probe("adb", &["version"]).map(|s| s.lines().next().unwrap_or("found").to_owned());
-    let android_home = env::var("ANDROID_HOME").ok().or_else(|| env::var("ANDROID_SDK_ROOT").ok());
+    let (jdk_ok, jdk_detail) = detect_jdk();
+    checks.push(CheckItem { name: "Java JDK (Android)".to_owned(), ok: jdk_ok, detail: jdk_detail });
+
+    let sdk_opt = detect_android_sdk();
+    let adb_exists = sdk_opt
+        .as_ref()
+        .is_some_and(|s| s.join("platform-tools").join(if cfg!(windows) { "adb.exe" } else { "adb" }).is_file())
+        || probe("adb", &["version"]).is_some();
+
+    let sdk_detail = match &sdk_opt {
+        Some(sdk) => {
+            let platform = latest_dir_entry(&sdk.join("platforms")).unwrap_or_else(|| "missing".to_owned());
+            let ndk = latest_dir_entry(&sdk.join("ndk")).unwrap_or_else(|| "missing".to_owned());
+            format!(
+                "SDK at {} (adb={}, platform={}, ndk={})",
+                sdk.display(),
+                if adb_exists { "ok" } else { "missing" },
+                platform,
+                ndk
+            )
+        }
+        None => "Android SDK not found (`ANDROID_HOME` unset)".to_owned(),
+    };
+    let sdk_ready = sdk_opt.as_ref().is_some_and(|s| {
+        latest_dir_entry(&s.join("platforms")).is_some() && latest_dir_entry(&s.join("ndk")).is_some()
+    });
+    checks.push(CheckItem { name: "Android SDK & NDK".to_owned(), ok: sdk_ready || adb_exists, detail: sdk_detail });
+
+    let rust_targets = probe("rustup", &["target", "list", "--installed"]).unwrap_or_default();
+    let has_arm64 = rust_targets.lines().any(|l| l.trim() == "aarch64-linux-android");
+    let has_x64 = rust_targets.lines().any(|l| l.trim() == "x86_64-linux-android");
+    let has_cargo_ndk = probe("cargo-ndk", &["--version"]).is_some();
     checks.push(CheckItem {
-        name: "Android toolchain".to_owned(),
-        ok: adb_ver.is_some() || android_home.is_some(),
-        detail: match (android_home, adb_ver) {
-            (Some(sdk), Some(adb)) => format!("SDK at {sdk}; {adb}"),
-            (Some(sdk), None) => format!("SDK at {sdk} (adb not in PATH)"),
-            (None, Some(adb)) => format!("{adb} (set ANDROID_HOME for standalone builds)"),
-            (None, None) => {
-                "not found (optional until Phase 3 standalone Android builds; `adon Go` QR works without SDK)"
-                    .to_owned()
-            }
-        },
+        name: "Rust Android cross-targets".to_owned(),
+        ok: has_arm64 && has_x64 && has_cargo_ndk,
+        detail: format!(
+            "aarch64-linux-android={}, x86_64-linux-android={}, cargo-ndk={}",
+            if has_arm64 { "ok" } else { "missing" },
+            if has_x64 { "ok" } else { "missing" },
+            if has_cargo_ndk { "ok" } else { "missing" }
+        ),
     });
 
     if env::consts::OS == "macos" {
@@ -97,7 +218,7 @@ pub fn run(args: &[String]) -> i32 {
     } else {
         println!("Doctor summary:");
         for item in &checks {
-            let mark = if item.ok { "[✓]" } else { "[!]" };
+            let mark = if item.ok { "[ok]" } else { "[!]" };
             println!("{mark} {} ({})", item.name, item.detail);
         }
     }
