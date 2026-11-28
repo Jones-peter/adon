@@ -112,7 +112,8 @@ fn build_android(args: &[String]) -> i32 {
         return check_code;
     }
 
-    let project_dir = Path::new(project_str).canonicalize().unwrap_or_else(|_| PathBuf::from(project_str));
+    let project_dir =
+        strip_verbatim_prefix(Path::new(project_str).canonicalize().unwrap_or_else(|_| PathBuf::from(project_str)));
     if let Err(err) = check_mobile_safety(&project_dir) {
         eprintln!("mobile bundle safety check failed:\n{err}");
         return 1;
@@ -283,6 +284,12 @@ fn stage_android_project(
         .ok_or_else(|| "could not locate `platforms/android` Gradle shell template".to_owned())?;
 
     copy_dir_filtered(&template_dir, out_dir)?;
+
+    if let Some(sdk) = discover_android_sdk() {
+        let escaped = sdk.to_string_lossy().replace('\\', "/");
+        let local_props = format!("sdk.dir={escaped}\n");
+        let _ = fs::write(out_dir.join("local.properties"), local_props);
+    }
 
     let app_dir = out_dir.join("app");
     let config_kts = format!(
@@ -456,26 +463,31 @@ fn run_native_and_gradle_build(
         missing.push("`cargo-ndk` (`cargo install cargo-ndk`)");
     }
     let sdk = discover_android_sdk();
-    if sdk.as_ref().and_then(|s| latest_subdir(&s.join("ndk"))).is_none() {
+    let ndk_path = sdk.as_ref().and_then(|s| latest_subdir(&s.join("ndk")).map(|v| s.join("ndk").join(v)));
+    if ndk_path.is_none() {
         missing.push("Android NDK under `$ANDROID_HOME/ndk`");
     }
-    if Command::new("gradle").arg("--version").output().is_err() && !out_dir.join("gradlew").is_file() {
-        missing.push("`gradle` in PATH (or `gradlew`)");
+    let gradle_bin = discover_gradle(out_dir);
+    if gradle_bin.is_none() {
+        missing.push("`gradle` in PATH (or cached under `~/.gradle/wrapper/dists`)");
     }
     if !missing.is_empty() {
         return Err(format!("missing required Android build tools:\n  - {}", missing.join("\n  - ")));
     }
 
-    let manifest = project_dir
-        .ancestors()
-        .chain(env::current_dir().ok().iter().flat_map(|p| p.ancestors()))
-        .find_map(|anc| {
-            let p = anc.join("platforms/android/rust/Cargo.toml");
-            p.is_file().then_some(p)
-        })
-        .ok_or_else(|| "could not find `platforms/android/rust/Cargo.toml`".to_owned())?;
+    let clean_out = strip_verbatim_prefix(out_dir.to_path_buf());
+    let manifest = strip_verbatim_prefix(
+        project_dir
+            .ancestors()
+            .chain(env::current_dir().ok().iter().flat_map(|p| p.ancestors()))
+            .find_map(|anc| {
+                let p = anc.join("platforms/android/rust/Cargo.toml");
+                p.is_file().then_some(p)
+            })
+            .ok_or_else(|| "could not find `platforms/android/rust/Cargo.toml`".to_owned())?,
+    );
 
-    let jni_libs = out_dir.join("app/src/main/jniLibs");
+    let jni_libs = clean_out.join("app/src/main/jniLibs");
     fs::create_dir_all(&jni_libs).map_err(|e| e.to_string())?;
     let mut ndk_cmd = Command::new("cargo");
     ndk_cmd.args([
@@ -491,6 +503,12 @@ fn run_native_and_gradle_build(
         manifest.to_str().unwrap_or("Cargo.toml"),
         "--no-default-features",
     ]);
+    if let Some(sdk_dir) = &sdk {
+        ndk_cmd.env("ANDROID_HOME", sdk_dir);
+    }
+    if let Some(ndk_dir) = &ndk_path {
+        ndk_cmd.env("ANDROID_NDK_HOME", ndk_dir);
+    }
     if release_mode {
         ndk_cmd.arg("--release");
     }
@@ -505,16 +523,132 @@ fn run_native_and_gradle_build(
         (false, true) => "bundleDebug",
         (true, true) => "bundleRelease",
     };
-    let gradle_status = Command::new("gradle")
-        .arg(task)
-        .current_dir(out_dir)
-        .status()
-        .map_err(|e| format!("failed to execute gradle: {e}"))?;
+    let gradle_exe = gradle_bin.expect("checked above");
+    println!("using gradle: {}", gradle_exe.display());
+    let mut gradle_cmd = Command::new(&gradle_exe);
+    gradle_cmd.args([task, "--no-daemon"]).current_dir(&clean_out);
+    if let Some(sdk_dir) = &sdk {
+        gradle_cmd.env("ANDROID_HOME", sdk_dir);
+    }
+    if let Some(jdk_home) = discover_valid_jdk17() {
+        gradle_cmd.env("JAVA_HOME", jdk_home);
+    }
+    let gradle_status =
+        gradle_cmd.status().map_err(|e| format!("failed to execute `{}`: {e}", gradle_exe.display()))?;
     if !gradle_status.success() {
         return Err(format!("Gradle task `{task}` failed"));
     }
 
-    Ok(out_dir.join("app/build/outputs"))
+    let expected_apk = clean_out.join(if release_mode {
+        "app/build/outputs/apk/release/app-release.apk"
+    } else {
+        "app/build/outputs/apk/debug/app-debug.apk"
+    });
+    if expected_apk.is_file() {
+        Ok(expected_apk)
+    } else {
+        Ok(clean_out.join("app/build/outputs"))
+    }
+}
+
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let raw = path.to_string_lossy();
+    if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+        PathBuf::from(stripped)
+    } else {
+        path
+    }
+}
+
+fn discover_gradle(out_dir: &Path) -> Option<PathBuf> {
+    let wrapper_name = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
+    let wrapper = out_dir.join(wrapper_name);
+    if wrapper.is_file() {
+        return Some(strip_verbatim_prefix(wrapper));
+    }
+
+    let candidates: &[&str] = if cfg!(windows) { &["gradle.bat", "gradle.exe"] } else { &["gradle"] };
+    if let Some(path_var) = env::var_os("PATH") {
+        for dir in env::split_paths(&path_var) {
+            for bin in candidates {
+                let p = dir.join(bin);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+
+    let home = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")).map(PathBuf::from)?;
+    let dists = home.join(".gradle/wrapper/dists");
+    if dists.is_dir() {
+        let mut found = Vec::new();
+        for entry in WalkDir::new(&dists).max_depth(6).into_iter().filter_map(Result::ok) {
+            let p = entry.path();
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if p.is_file() && candidates.contains(&name) {
+                found.push(p.to_path_buf());
+            }
+        }
+        found.sort();
+        // Prefer Gradle 8.x for AGP 8.7 compatibility.
+        if let Some(g8) = found.iter().rev().find(|p| p.to_string_lossy().contains("gradle-8.")) {
+            return Some(g8.clone());
+        }
+        if let Some(last) = found.pop() {
+            return Some(last);
+        }
+    }
+    None
+}
+
+fn discover_valid_jdk17() -> Option<PathBuf> {
+    let java_bin = if cfg!(windows) { "java.exe" } else { "java" };
+    let mut candidates = Vec::new();
+    if let Ok(jh) = env::var("JAVA_HOME") {
+        candidates.push(PathBuf::from(jh));
+    }
+    for base in [
+        r"C:\Program Files\Microsoft",
+        r"C:\Program Files\Eclipse Adoptium",
+        r"C:\Program Files\Android\Android Studio",
+        "/usr/lib/jvm",
+    ] {
+        let bp = Path::new(base);
+        if let Ok(entries) = fs::read_dir(bp) {
+            for e in entries.filter_map(Result::ok) {
+                if e.path().is_dir() {
+                    candidates.push(e.path());
+                }
+            }
+        }
+        if bp.join("jbr").is_dir() {
+            candidates.push(bp.join("jbr"));
+        }
+    }
+
+    for root in candidates {
+        let exe = root.join("bin").join(java_bin);
+        if !exe.is_file() {
+            continue;
+        }
+        if let Ok(out) = Command::new(&exe).arg("-version").output() {
+            if !out.status.success() {
+                continue;
+            }
+            let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            if let Some(quoted) = text.split('"').nth(1) {
+                if let Some(major_str) = quoted.split('.').next() {
+                    if let Ok(major) = major_str.parse::<u32>() {
+                        if major >= 17 && major != 1 {
+                            return Some(root);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 fn find_python_exe() -> Option<String> {

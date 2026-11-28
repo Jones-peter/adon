@@ -1,6 +1,6 @@
 # --- build output ---
 /target/
-/build/
+build/
 /dist/
 /site/
 *.egg-info/
@@ -11,6 +11,20 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 node_modules/
+
+# --- Android / Gradle / NDK ---
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+local.properties
+captures/
+jniLibs/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
 
 # --- editor and OS ---
 .idea/

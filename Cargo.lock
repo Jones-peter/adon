@@ -48,7 +48,6 @@ dependencies = [
  "adon-compiler",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
  "toml",
  "walkdir",
 ]
@@ -60,14 +59,12 @@ dependencies = [
  "serde",
  "serde_json",
  "strsim",
- "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "adon-desktop"
 version = "0.1.0-dev"
 dependencies = [
- "adon-compiler",
  "adon-engine",
  "adon-runtime",
  "pollster",

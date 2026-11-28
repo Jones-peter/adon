@@ -322,7 +322,7 @@ pub async fn request_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wg
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("adon-wgpu-device"),
             required_features: adapter.features() & maybe_features,
-            required_limits: wgpu::Limits::default(),
+            required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
             ..Default::default()
         })
         .await
@@ -585,10 +585,9 @@ mod tests {
 
         let mut unique_colors = HashSet::new();
         let mut non_bg_pixels = 0usize;
-        for px in rgba.chunks_exact(4) {
-            let color = [px[0], px[1], px[2], px[3]];
-            unique_colors.insert(color);
-            if color != [15, 23, 42, 255] {
+        for &px in rgba.as_chunks::<4>().0 {
+            unique_colors.insert(px);
+            if px != [15, 23, 42, 255] {
                 non_bg_pixels += 1;
             }
         }

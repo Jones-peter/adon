@@ -17,7 +17,6 @@ python = ["adon-runtime/python"]
 adon-compiler = { path = "../../../crates/adon-compiler" }
 adon-engine = { path = "../../../crates/adon-engine", features = ["gpu"] }
 adon-runtime = { path = "../../../crates/adon-runtime" }
-pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
@@ -26,4 +25,5 @@ android_logger = "0.14"
 jni = "0.21"
 log = "0.4"
 ndk = "0.9"
+pollster.workspace = true
 raw-window-handle = "0.6"

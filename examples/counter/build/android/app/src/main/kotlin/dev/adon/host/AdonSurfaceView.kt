@@ -2,6 +2,7 @@ package dev.adon.host
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -25,6 +26,9 @@ class AdonSurfaceView(
         isFocusableInTouchMode = true
 
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            if (nativeHandle == 0L) {
+                return@setOnApplyWindowInsetsListener insets
+            }
             val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val d = resources.displayMetrics.density.coerceAtLeast(0.5f)
@@ -43,27 +47,47 @@ class AdonSurfaceView(
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         val frame = holder.surfaceFrame
-        val density = resources.displayMetrics.density
-        AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, frame.width().coerceAtLeast(1), frame.height().coerceAtLeast(1), density)
-        surfaceReady = true
-        lastFrameNanos = 0L
-        requestNextFrame()
+        if (nativeHandle != 0L && frame.width() > 0 && frame.height() > 0) {
+            val density = resources.displayMetrics.density
+            runCatching {
+                AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, frame.width(), frame.height(), density)
+                surfaceReady = true
+            }.onFailure { Log.e("adon", "nativeOnSurfaceCreated failed", it) }
+            lastFrameNanos = 0L
+            requestNextFrame()
+        }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (nativeHandle == 0L || width <= 0 || height <= 0) {
+            return
+        }
         val density = resources.displayMetrics.density
-        AdonNative.nativeOnSurfaceChanged(nativeHandle, width.coerceAtLeast(1), height.coerceAtLeast(1), density)
+        if (!surfaceReady) {
+            runCatching {
+                AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, width, height, density)
+                surfaceReady = true
+            }.onFailure { Log.e("adon", "nativeOnSurfaceCreated in surfaceChanged failed", it) }
+        } else {
+            AdonNative.nativeOnSurfaceChanged(nativeHandle, width, height, density)
+        }
+        lastFrameNanos = 0L
         requestNextFrame()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
         Choreographer.getInstance().removeFrameCallback(this)
-        AdonNative.nativeOnSurfaceDestroyed(nativeHandle)
+        if (nativeHandle != 0L) {
+            AdonNative.nativeOnSurfaceDestroyed(nativeHandle)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (nativeHandle == 0L) {
+            return false
+        }
         val idx = event.actionIndex
         val pointerId = event.getPointerId(idx)
         val x = event.getX(idx)
@@ -101,7 +125,7 @@ class AdonSurfaceView(
     }
 
     override fun doFrame(frameTimeNanos: Long) {
-        if (!surfaceReady || paused) {
+        if (!surfaceReady || paused || nativeHandle == 0L) {
             return
         }
         val dt = if (lastFrameNanos == 0L) {

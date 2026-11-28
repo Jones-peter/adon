@@ -530,12 +530,9 @@ impl WindowGpuState {
             return;
         }
 
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(f) => f,
-            wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
-                self.surface.configure(self.backend.device(), &self.config);
-                f
-            }
+        let (frame, reconfigure_after) = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(f) => (f, false),
+            wgpu::CurrentSurfaceTexture::Suboptimal(f) => (f, true),
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 self.surface.configure(self.backend.device(), &self.config);
                 return;
@@ -557,6 +554,9 @@ impl WindowGpuState {
         self.blitter.copy(self.backend.device(), &mut encoder, &self.target_view, &surface_view);
         self.backend.queue().submit(Some(encoder.finish()));
         self.backend.queue().present(frame);
+        if reconfigure_after {
+            self.surface.configure(self.backend.device(), &self.config);
+        }
 
         let _ = (nodes, runs, encode_us);
     }

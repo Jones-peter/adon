@@ -2,6 +2,7 @@ package dev.adon.host
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -13,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 class AdonSurfaceView(
     context: Context,
     private val nativeHandle: Long,
+    private val onGpuError: (String) -> Unit = {},
 ) : SurfaceView(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
 
     private var surfaceReady = false
@@ -25,6 +27,9 @@ class AdonSurfaceView(
         isFocusableInTouchMode = true
 
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            if (nativeHandle == 0L) {
+                return@setOnApplyWindowInsetsListener insets
+            }
             val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val d = resources.displayMetrics.density.coerceAtLeast(0.5f)
@@ -41,29 +46,62 @@ class AdonSurfaceView(
         }
     }
 
+    private fun attachSurface(holder: SurfaceHolder, width: Int, height: Int, source: String) {
+        val density = resources.displayMetrics.density
+        runCatching {
+            AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, width, height, density)
+        }.onSuccess { gpuErr ->
+            if (gpuErr == null) {
+                surfaceReady = true
+            } else {
+                surfaceReady = false
+                Log.e("adon", "$source GPU init error: $gpuErr")
+                post { onGpuError(gpuErr) }
+            }
+        }.onFailure { err ->
+            surfaceReady = false
+            val msg = "${err::class.java.simpleName}: ${err.message ?: "unknown error"}"
+            Log.e("adon", "$source failed", err)
+            post { onGpuError(msg) }
+        }
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         val frame = holder.surfaceFrame
-        val density = resources.displayMetrics.density
-        AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, frame.width().coerceAtLeast(1), frame.height().coerceAtLeast(1), density)
-        surfaceReady = true
-        lastFrameNanos = 0L
-        requestNextFrame()
+        if (nativeHandle != 0L && frame.width() > 0 && frame.height() > 0) {
+            attachSurface(holder, frame.width(), frame.height(), "surfaceCreated")
+            lastFrameNanos = 0L
+            requestNextFrame()
+        }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (nativeHandle == 0L || width <= 0 || height <= 0) {
+            return
+        }
         val density = resources.displayMetrics.density
-        AdonNative.nativeOnSurfaceChanged(nativeHandle, width.coerceAtLeast(1), height.coerceAtLeast(1), density)
+        if (!surfaceReady) {
+            attachSurface(holder, width, height, "surfaceChanged")
+        } else {
+            AdonNative.nativeOnSurfaceChanged(nativeHandle, width, height, density)
+        }
+        lastFrameNanos = 0L
         requestNextFrame()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         surfaceReady = false
         Choreographer.getInstance().removeFrameCallback(this)
-        AdonNative.nativeOnSurfaceDestroyed(nativeHandle)
+        if (nativeHandle != 0L) {
+            AdonNative.nativeOnSurfaceDestroyed(nativeHandle)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (nativeHandle == 0L) {
+            return false
+        }
         val idx = event.actionIndex
         val pointerId = event.getPointerId(idx)
         val x = event.getX(idx)
@@ -101,7 +139,7 @@ class AdonSurfaceView(
     }
 
     override fun doFrame(frameTimeNanos: Long) {
-        if (!surfaceReady || paused) {
+        if (!surfaceReady || paused || nativeHandle == 0L) {
             return
         }
         val dt = if (lastFrameNanos == 0L) {

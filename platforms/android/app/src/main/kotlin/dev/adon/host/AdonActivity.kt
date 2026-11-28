@@ -1,7 +1,11 @@
 package dev.adon.host
 
+import android.graphics.Color
 import android.os.Bundle
 import android.system.Os
+import android.util.Log
+import android.view.Gravity
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
@@ -16,11 +20,28 @@ class AdonActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val adonRoot = stageAssetsIfNeeded()
-        configurePythonEnv(adonRoot)
+        val initError = runCatching {
+            val adonRoot = stageAssetsIfNeeded()
+            configurePythonEnv(adonRoot)
+            nativeHandle = AdonNative.nativeCreate(adonRoot.absolutePath, "index")
+            if (nativeHandle == 0L) {
+                "AdonNative.nativeCreate returned 0 (check logcat tag `adon-engine`)"
+            } else {
+                null
+            }
+        }.getOrElse { err ->
+            Log.e("adon", "Failed to initialize adon native host", err)
+            "${err::class.java.simpleName}: ${err.message}"
+        }
 
-        nativeHandle = AdonNative.nativeCreate(adonRoot.absolutePath, "index")
-        val view = AdonSurfaceView(this, nativeHandle)
+        if (initError != null || nativeHandle == 0L) {
+            showErrorView("adon startup error:\n${initError ?: "unknown native error"}")
+            return
+        }
+
+        val view = AdonSurfaceView(this, nativeHandle) { err ->
+            showErrorView("GPU init error:\n$err")
+        }
         surfaceView = view
         setContentView(view)
 
@@ -37,6 +58,18 @@ class AdonActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    private fun showErrorView(message: String) {
+        val fallback = TextView(this).apply {
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+            text = message
+        }
+        setContentView(fallback)
     }
 
     override fun onPause() {
