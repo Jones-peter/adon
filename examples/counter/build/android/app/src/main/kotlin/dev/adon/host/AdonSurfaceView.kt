@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 class AdonSurfaceView(
     context: Context,
     private val nativeHandle: Long,
+    private val onGpuError: (String) -> Unit = {},
 ) : SurfaceView(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
 
     private var surfaceReady = false
@@ -45,14 +46,30 @@ class AdonSurfaceView(
         }
     }
 
+    private fun attachSurface(holder: SurfaceHolder, width: Int, height: Int, source: String) {
+        val density = resources.displayMetrics.density
+        runCatching {
+            AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, width, height, density)
+        }.onSuccess { gpuErr ->
+            if (gpuErr == null) {
+                surfaceReady = true
+            } else {
+                surfaceReady = false
+                Log.e("adon", "$source GPU init error: $gpuErr")
+                post { onGpuError(gpuErr) }
+            }
+        }.onFailure { err ->
+            surfaceReady = false
+            val msg = "${err::class.java.simpleName}: ${err.message ?: "unknown error"}"
+            Log.e("adon", "$source failed", err)
+            post { onGpuError(msg) }
+        }
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         val frame = holder.surfaceFrame
         if (nativeHandle != 0L && frame.width() > 0 && frame.height() > 0) {
-            val density = resources.displayMetrics.density
-            runCatching {
-                AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, frame.width(), frame.height(), density)
-                surfaceReady = true
-            }.onFailure { Log.e("adon", "nativeOnSurfaceCreated failed", it) }
+            attachSurface(holder, frame.width(), frame.height(), "surfaceCreated")
             lastFrameNanos = 0L
             requestNextFrame()
         }
@@ -64,10 +81,7 @@ class AdonSurfaceView(
         }
         val density = resources.displayMetrics.density
         if (!surfaceReady) {
-            runCatching {
-                AdonNative.nativeOnSurfaceCreated(nativeHandle, holder.surface, width, height, density)
-                surfaceReady = true
-            }.onFailure { Log.e("adon", "nativeOnSurfaceCreated in surfaceChanged failed", it) }
+            attachSurface(holder, width, height, "surfaceChanged")
         } else {
             AdonNative.nativeOnSurfaceChanged(nativeHandle, width, height, density)
         }

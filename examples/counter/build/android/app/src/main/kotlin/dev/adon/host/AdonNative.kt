@@ -21,7 +21,7 @@ object AdonNative {
         width: Int,
         height: Int,
         density: Float,
-    )
+    ): String?
 
     @JvmStatic
     external fun nativeOnSurfaceChanged(handle: Long, width: Int, height: Int, density: Float)

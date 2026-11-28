@@ -35,19 +35,13 @@ class AdonActivity : ComponentActivity() {
         }
 
         if (initError != null || nativeHandle == 0L) {
-            val fallback = TextView(this).apply {
-                setBackgroundColor(Color.parseColor("#0F172A"))
-                setTextColor(Color.parseColor("#F8FAFC"))
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setPadding(48, 48, 48, 48)
-                text = "adon startup error:\n${initError ?: "unknown native error"}"
-            }
-            setContentView(fallback)
+            showErrorView("adon startup error:\n${initError ?: "unknown native error"}")
             return
         }
 
-        val view = AdonSurfaceView(this, nativeHandle)
+        val view = AdonSurfaceView(this, nativeHandle) { err ->
+            showErrorView("GPU init error:\n$err")
+        }
         surfaceView = view
         setContentView(view)
 
@@ -64,6 +58,18 @@ class AdonActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    private fun showErrorView(message: String) {
+        val fallback = TextView(this).apply {
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+            text = message
+        }
+        setContentView(fallback)
     }
 
     override fun onPause() {
