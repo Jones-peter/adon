@@ -67,7 +67,8 @@ fn detect_jdk() -> (bool, String) {
                 if major >= 17 {
                     return (true, format!("{first} at {}", root.display()));
                 }
-                old_jdk.get_or_insert_with(|| format!("{first} at {} — need JDK 17+ for Gradle/AGP 8.7", root.display()));
+                old_jdk
+                    .get_or_insert_with(|| format!("{first} at {} — need JDK 17+ for Gradle/AGP 8.7", root.display()));
             }
         }
     }

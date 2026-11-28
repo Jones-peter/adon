@@ -53,7 +53,7 @@ impl AndroidSurfaceGpu {
         let win_ptr =
             NonNull::new(window.ptr().as_ptr().cast()).ok_or_else(|| "null ANativeWindow pointer".to_owned())?;
         let target = wgpu::SurfaceTargetUnsafe::RawHandle {
-            raw_display_handle: RawDisplayHandle::Android(AndroidDisplayHandle::new()),
+            raw_display_handle: Some(RawDisplayHandle::Android(AndroidDisplayHandle::new())),
             raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(win_ptr)),
         };
         let surface = unsafe {
@@ -155,6 +155,7 @@ impl AndroidGpuRuntime {
     }
 }
 
+/// Creates and initializes an [`AndroidGpuRuntime`] handle for the Android host activity.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeCreate(
     mut env: JNIEnv,
@@ -177,9 +178,12 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeCreate(
     };
 
     #[cfg(not(feature = "python"))]
-    let host_res = fs::read_to_string(base.join("app_bundle.json"))
-        .map_err(|e| format!("failed to read app_bundle.json: {e}"))
-        .and_then(|json| AndroidEngineHost::from_bundle_json(&json));
+    let host_res = {
+        let _ = &screen;
+        fs::read_to_string(base.join("app_bundle.json"))
+            .map_err(|e| format!("failed to read app_bundle.json: {e}"))
+            .and_then(|json| AndroidEngineHost::from_bundle_json(&json))
+    };
 
     match host_res {
         Ok(host) => {
@@ -193,6 +197,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeCreate(
     }
 }
 
+/// Destroys a previously created [`AndroidGpuRuntime`] handle.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeDestroy(_env: JNIEnv, _class: JClass, handle: jlong) {
     if handle != 0 {
@@ -202,6 +207,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeDestroy(_env: JNIEnv,
     }
 }
 
+/// Attaches a newly created Android `Surface` (`ANativeWindow`) and initializes Vulkan/`wgpu`.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceCreated(
     env: JNIEnv,
@@ -230,6 +236,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceCreated(
     }
 }
 
+/// Resizes the active Android swapchain and updates display density.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceChanged(
     _env: JNIEnv,
@@ -250,6 +257,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceChanged(
     }
 }
 
+/// Detaches the Android `Surface` while keeping the retained scene and runtime state alive.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceDestroyed(
     _env: JNIEnv,
@@ -262,6 +270,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnSurfaceDestroyed(
     }
 }
 
+/// Dispatches Android `MotionEvent` touch coordinates to the gesture recognizer.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnTouch(
     _env: JNIEnv,
@@ -285,6 +294,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnTouch(
     let _ = rt.host.on_touch(act, pointer_id, x, y, time_sec);
 }
 
+/// Updates system bar, cutout, and IME keyboard safe-area insets in dp.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnInsetsChanged(
     _env: JNIEnv,
@@ -301,6 +311,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnInsetsChanged(
     }
 }
 
+/// Forwards Android system back button/gesture events to the runtime.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnBackPressed(
     _env: JNIEnv,
@@ -315,6 +326,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnBackPressed(
     }
 }
 
+/// Notifies the host runtime that the Android activity paused.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnPause(_env: JNIEnv, _class: JClass, handle: jlong) {
     if let Some(rt) = AndroidGpuRuntime::from_handle(handle) {
@@ -322,6 +334,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnPause(_env: JNIEnv,
     }
 }
 
+/// Notifies the host runtime that the Android activity resumed.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnResume(_env: JNIEnv, _class: JClass, handle: jlong) {
     if let Some(rt) = AndroidGpuRuntime::from_handle(handle) {
@@ -329,6 +342,7 @@ pub extern "system" fn Java_dev_adon_host_AdonNative_nativeOnResume(_env: JNIEnv
     }
 }
 
+/// Advances frame animations and renders one frame to the attached Android surface.
 #[no_mangle]
 pub extern "system" fn Java_dev_adon_host_AdonNative_nativeRenderFrame(
     _env: JNIEnv,
