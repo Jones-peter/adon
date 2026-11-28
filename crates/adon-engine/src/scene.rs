@@ -245,6 +245,8 @@ pub struct BoxStyle {
 pub struct SceneNode {
     /// Unique node identifier.
     pub id: NodeId,
+    /// Optional widget ID from `.adon` markup (`id='...'`).
+    pub widget_id: Option<String>,
     /// Component tag name (e.g. `"Column"`, `"Button"`, `"TextField"`).
     pub tag: String,
     /// Hybrid rendering mode (`ADR-0007`).
@@ -253,6 +255,10 @@ pub struct SceneNode {
     pub text: String,
     /// Visibility flag (`false` hides the node from layout and paint).
     pub visible: bool,
+    /// Whether an interactive control responds to user input.
+    pub enabled: bool,
+    /// Node opacity (`0.0..=1.0`).
+    pub opacity: f32,
     /// Layout style parameters.
     pub style: BoxStyle,
     /// Visual paint styling.
@@ -275,10 +281,13 @@ impl SceneNode {
     pub fn new(id: NodeId, tag: impl Into<String>) -> Self {
         Self {
             id,
+            widget_id: None,
             tag: tag.into(),
             mode: RenderMode::Adaptive,
             text: String::new(),
             visible: true,
+            enabled: true,
+            opacity: 1.0,
             style: BoxStyle::default(),
             paint: PaintStyle::default(),
             children: Vec::new(),
@@ -297,10 +306,14 @@ pub struct SceneTree {
     pub root: Option<NodeId>,
     /// Retained nodes keyed by [`NodeId`].
     pub nodes: BTreeMap<NodeId, SceneNode>,
-    /// Tracks whether layout/paint must be recomputed.
+    /// Tracks whether paint must be recomputed.
     pub dirty: bool,
-    /// Monotonically incremented whenever the scene mutates.
+    /// Tracks whether layout must be recomputed.
+    pub layout_dirty: bool,
+    /// Monotonically incremented whenever paint or layout mutates.
     pub version: u64,
+    /// Monotonically incremented only when layout-affecting state mutates.
+    pub layout_version: u64,
 }
 
 impl Default for SceneTree {
@@ -313,12 +326,19 @@ impl SceneTree {
     /// Creates an empty scene tree.
     #[must_use]
     pub fn new() -> Self {
-        Self { root: None, nodes: BTreeMap::new(), dirty: true, version: 0 }
+        Self { root: None, nodes: BTreeMap::new(), dirty: true, layout_dirty: true, version: 0, layout_version: 0 }
     }
 
-    fn bump_dirty(&mut self) {
+    fn bump_paint(&mut self) {
         self.dirty = true;
         self.version = self.version.wrapping_add(1);
+    }
+
+    fn bump_layout(&mut self) {
+        self.dirty = true;
+        self.layout_dirty = true;
+        self.version = self.version.wrapping_add(1);
+        self.layout_version = self.layout_version.wrapping_add(1);
     }
 
     /// Inserts or replaces a node and sets it as root if `root` is `None`.
@@ -328,37 +348,22 @@ impl SceneTree {
             self.root = Some(id);
         }
         self.nodes.insert(id, node);
-        self.bump_dirty();
+        self.bump_layout();
     }
 
-    /// Updates node text and marks the scene dirty if found.
+    /// Finds the [`NodeId`] matching a declarative markup `widget_id`, if present.
+    #[must_use]
+    pub fn node_by_widget_id(&self, widget_id: &str) -> Option<NodeId> {
+        self.nodes.values().find(|n| n.widget_id.as_deref() == Some(widget_id)).map(|n| n.id)
+    }
+
+    /// Updates node text and marks layout/paint dirty if changed.
     pub fn set_text(&mut self, id: NodeId, text: impl Into<String>) -> bool {
         if let Some(node) = self.nodes.get_mut(&id) {
-            node.text = text.into();
-            self.bump_dirty();
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Updates node visibility and marks the scene dirty if found.
-    pub fn set_visible(&mut self, id: NodeId, visible: bool) -> bool {
-        if let Some(node) = self.nodes.get_mut(&id) {
-            node.visible = visible;
-            self.bump_dirty();
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Updates hover state for a node if it changed.
-    pub fn set_hovered(&mut self, id: NodeId, hovered: bool) -> bool {
-        if let Some(node) = self.nodes.get_mut(&id) {
-            if node.hovered != hovered {
-                node.hovered = hovered;
-                self.bump_dirty();
+            let next = text.into();
+            if node.text != next {
+                node.text = next;
+                self.bump_layout();
             }
             true
         } else {
@@ -366,12 +371,82 @@ impl SceneTree {
         }
     }
 
-    /// Updates pressed state for a node if it changed.
+    /// Updates node visibility and marks layout/paint dirty if changed.
+    pub fn set_visible(&mut self, id: NodeId, visible: bool) -> bool {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            if node.visible != visible {
+                node.visible = visible;
+                self.bump_layout();
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Updates node enabled state (paint-only dirty if changed).
+    pub fn set_enabled(&mut self, id: NodeId, enabled: bool) -> bool {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            if node.enabled != enabled {
+                node.enabled = enabled;
+                if !enabled {
+                    node.hovered = false;
+                    node.pressed = false;
+                }
+                self.bump_paint();
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Updates node opacity (paint-only dirty if changed).
+    pub fn set_opacity(&mut self, id: NodeId, opacity: f32) -> bool {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            let clamped = opacity.clamp(0.0, 1.0);
+            if (node.opacity - clamped).abs() > f32::EPSILON {
+                node.opacity = clamped;
+                self.bump_paint();
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Updates node background fill (paint-only dirty if changed).
+    pub fn set_background(&mut self, id: NodeId, background: Option<Background>) -> bool {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            if node.paint.background != background {
+                node.paint.background = background;
+                self.bump_paint();
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Updates hover state for a node (paint-only; skips `taffy` relayout).
+    pub fn set_hovered(&mut self, id: NodeId, hovered: bool) -> bool {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            if node.hovered != hovered {
+                node.hovered = hovered;
+                self.bump_paint();
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Updates pressed state for a node (paint-only; skips `taffy` relayout).
     pub fn set_pressed(&mut self, id: NodeId, pressed: bool) -> bool {
         if let Some(node) = self.nodes.get_mut(&id) {
             if node.pressed != pressed {
                 node.pressed = pressed;
-                self.bump_dirty();
+                self.bump_paint();
             }
             true
         } else {
@@ -385,7 +460,7 @@ impl SceneTree {
             let clamped = offset_y.max(0.0);
             if (node.scroll_offset_y - clamped).abs() > f32::EPSILON {
                 node.scroll_offset_y = clamped;
-                self.bump_dirty();
+                self.bump_layout();
             }
             true
         } else {

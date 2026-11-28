@@ -5,6 +5,7 @@
 mod check;
 mod doctor;
 mod new;
+mod run;
 
 use std::env;
 use std::process;
@@ -20,6 +21,7 @@ USAGE:
 COMMANDS:
     new <name>          Scaffold a new 4-file adon project
     check [path]        Validate adon.toml, .adon markup, .adon.css, and pairings
+    run [path]          Check and launch an adon app in the local GPU harness
     doctor              Check local toolchains, SDK readiness, and mobile targets
     version             Print version information
     help                Print this help message
@@ -50,6 +52,7 @@ fn main() {
         }
         "new" => new::run(&args[1..]),
         "check" => check::run(&args[1..]),
+        "run" => run::run(&args[1..]),
         "doctor" => doctor::run(&args[1..]),
         unknown => {
             eprintln!("error: unknown command `{unknown}`\n  help: run `adon --help` to see available commands");

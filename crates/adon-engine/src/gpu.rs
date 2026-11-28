@@ -333,6 +333,12 @@ fn to_peniko_color(c: Color) -> peniko::Color {
     peniko::Color::from_rgba8(c.r, c.g, c.b, c.a)
 }
 
+fn apply_opacity(c: Color, opacity: f32) -> Color {
+    let factor = opacity.clamp(0.0, 1.0);
+    let alpha = (f32::from(c.a) * factor).round().clamp(0.0, 255.0) as u8;
+    Color::rgba(c.r, c.g, c.b, alpha)
+}
+
 fn modulate_color(c: Color, delta: i16) -> Color {
     let clamp = |v: u8| -> u8 { (i16::from(v) + delta).clamp(0, 255) as u8 };
     Color::rgba(clamp(c.r), clamp(c.g), clamp(c.b), c.a)
@@ -352,13 +358,15 @@ fn encode_node(
     let Some(node) = tree.nodes.get(&id) else {
         return;
     };
-    if !node.visible {
+    if !node.visible || node.opacity <= 0.001 {
         return;
     }
     let Some(rect_box) = rects.get(&id) else {
         return;
     };
     *nodes_drawn += 1;
+
+    let effective_opacity = if node.enabled { node.opacity } else { node.opacity * 0.55 };
 
     let r = Rect::new(
         f64::from(rect_box.x),
@@ -379,13 +387,15 @@ fn encode_node(
         scene.draw_blurred_rounded_rect(
             xf,
             shadow_rect,
-            to_peniko_color(shadow.color),
+            to_peniko_color(apply_opacity(shadow.color, effective_opacity)),
             radius,
             f64::from(shadow.blur_radius),
         );
     }
 
-    let state_delta = if node.pressed {
+    let state_delta = if !node.enabled {
+        0
+    } else if node.pressed {
         -18
     } else if node.hovered {
         14
@@ -396,7 +406,7 @@ fn encode_node(
     if let Some(bg) = node.paint.background {
         match bg {
             Background::Solid(c) => {
-                let fill_c = modulate_color(c, state_delta);
+                let fill_c = apply_opacity(modulate_color(c, state_delta), effective_opacity);
                 scene.fill(Fill::NonZero, xf, to_peniko_color(fill_c), None, &rounded);
             }
             Background::LinearGradient(g) => {
@@ -408,8 +418,8 @@ fn encode_node(
                 let p0 = (center.x - dx * half_span, center.y - dy * half_span);
                 let p1 = (center.x + dx * half_span, center.y + dy * half_span);
                 let grad = peniko::Gradient::new_linear(p0, p1).with_stops([
-                    to_peniko_color(modulate_color(g.start, state_delta)),
-                    to_peniko_color(modulate_color(g.end, state_delta)),
+                    to_peniko_color(apply_opacity(modulate_color(g.start, state_delta), effective_opacity)),
+                    to_peniko_color(apply_opacity(modulate_color(g.end, state_delta), effective_opacity)),
                 ]);
                 scene.fill(Fill::NonZero, xf, &grad, None, &rounded);
             }
@@ -418,9 +428,10 @@ fn encode_node(
 
     if node.paint.border_width > 0.0 {
         let border_col = node.paint.border_color.unwrap_or_else(|| Color::rgba(148, 163, 184, 120));
-        let final_border = if node.hovered && node.interactive { Color::rgb(129, 140, 248) } else { border_col };
+        let final_border =
+            if node.enabled && node.hovered && node.interactive { Color::rgb(129, 140, 248) } else { border_col };
         let stroke = Stroke::new(f64::from(node.paint.border_width));
-        scene.stroke(&stroke, xf, to_peniko_color(final_border), None, &rounded);
+        scene.stroke(&stroke, xf, to_peniko_color(apply_opacity(final_border, effective_opacity)), None, &rounded);
     }
 
     if node.style.overflow_clip {
@@ -429,15 +440,23 @@ fn encode_node(
 
     if !node.text.is_empty() {
         let avail_w = (rect_box.width - node.style.padding * 2.0).max(1.0);
-        let text_x = f64::from(rect_box.x + node.style.padding);
-        let text_y = f64::from(rect_box.y + node.style.padding);
+        let text_color = apply_opacity(node.paint.text_color, effective_opacity);
         let layout = text_engine.shape_and_cache(
             &node.text,
             node.paint.font_size,
             node.paint.font_weight,
             Some(avail_w),
-            node.paint.text_color,
+            text_color,
         );
+        let (text_x, text_y) = if node.tag == "Button" {
+            let content_w = layout.width().max(1.0);
+            let content_h = layout.height().max(1.0);
+            let cx = f64::from(rect_box.x) + (f64::from(rect_box.width) - f64::from(content_w)) * 0.5;
+            let cy = f64::from(rect_box.y) + (f64::from(rect_box.height) - f64::from(content_h)) * 0.5;
+            (cx.max(f64::from(rect_box.x)), cy.max(f64::from(rect_box.y)))
+        } else {
+            (f64::from(rect_box.x + node.style.padding), f64::from(rect_box.y + node.style.padding))
+        };
 
         for line in layout.lines() {
             for item in line.items() {

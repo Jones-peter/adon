@@ -10,6 +10,8 @@ name = "adon-desktop"
 path = "src/main.rs"
 
 [dependencies]
+adon-compiler = { path = "../../crates/adon-compiler" }
 adon-engine = { path = "../../crates/adon-engine", features = ["gpu"] }
+adon-runtime = { path = "../../crates/adon-runtime", features = ["python"] }
 pollster.workspace = true
 winit.workspace = true

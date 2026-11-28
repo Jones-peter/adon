@@ -1,0 +1,10 @@
+[app]
+name = "Counter Busy Python"
+id = "dev.adon.examples.counter_busy_python"
+version = "0.1.0"
+targets = ["android", "ios", "desktop", "web"]
+
+[permissions]
+
+[network]
+allow = []

@@ -4,8 +4,17 @@
 //! into the Rust engine thread; only owned versioned patches and UI events flow
 //! across channels.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 #![warn(missing_docs)]
+
+#[cfg(feature = "python")]
+#[allow(unsafe_code)]
+pub mod py_bridge;
+pub mod scene_builder;
+
+#[cfg(feature = "python")]
+pub use py_bridge::{apply_patches_to_tree, BridgeError, LiveAppSession, WakeCallback};
+pub use scene_builder::build_scene_tree;
 
 use adon_engine::{EngineCommand, EngineError, EngineEvent, EngineHandle, NodeId, SceneTree};
 use serde::{Deserialize, Serialize};
@@ -38,6 +47,20 @@ pub enum Patch {
         /// New visibility.
         visible: bool,
     },
+    /// Enables or disables an interactive widget node.
+    SetEnabled {
+        /// Target widget node ID.
+        id: NodeId,
+        /// Enabled flag.
+        enabled: bool,
+    },
+    /// Sets node opacity encoded in thousandths (`0..=1000`).
+    SetOpacity {
+        /// Target widget node ID.
+        id: NodeId,
+        /// Opacity in `[0, 1000]`.
+        opacity_milli: u16,
+    },
     /// Records a route transition for navigation integration.
     Navigate {
         /// Target route path.
@@ -69,6 +92,8 @@ pub enum UiEvent {
 pub struct PatchBatch {
     texts: BTreeMap<NodeId, String>,
     visibilities: BTreeMap<NodeId, bool>,
+    enabled: BTreeMap<NodeId, bool>,
+    opacities: BTreeMap<NodeId, u16>,
     navigations: Vec<String>,
 }
 
@@ -88,21 +113,49 @@ impl PatchBatch {
             Patch::SetVisible { id, visible } => {
                 self.visibilities.insert(id, visible);
             }
+            Patch::SetEnabled { id, enabled } => {
+                self.enabled.insert(id, enabled);
+            }
+            Patch::SetOpacity { id, opacity_milli } => {
+                self.opacities.insert(id, opacity_milli.min(1000));
+            }
             Patch::Navigate { path } => {
                 self.navigations.push(path);
             }
         }
     }
 
+    /// Returns true if no coalesced patches are pending.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.texts.is_empty()
+            && self.visibilities.is_empty()
+            && self.enabled.is_empty()
+            && self.opacities.is_empty()
+            && self.navigations.is_empty()
+    }
+
     /// Consumes the batch into a minimal, coalesced sequence of [`Patch`] items.
     #[must_use]
     pub fn drain_coalesced(self) -> Vec<Patch> {
-        let mut out = Vec::with_capacity(self.texts.len() + self.visibilities.len() + self.navigations.len());
+        let mut out = Vec::with_capacity(
+            self.texts.len()
+                + self.visibilities.len()
+                + self.enabled.len()
+                + self.opacities.len()
+                + self.navigations.len(),
+        );
         for (id, text) in self.texts {
             out.push(Patch::SetText { id, text });
         }
         for (id, visible) in self.visibilities {
             out.push(Patch::SetVisible { id, visible });
+        }
+        for (id, enabled) in self.enabled {
+            out.push(Patch::SetEnabled { id, enabled });
+        }
+        for (id, opacity_milli) in self.opacities {
+            out.push(Patch::SetOpacity { id, opacity_milli });
         }
         for path in self.navigations {
             out.push(Patch::Navigate { path });
@@ -137,7 +190,7 @@ impl RuntimeBridge {
                 Patch::SetVisible { id, visible } => {
                     self.engine.send(EngineCommand::SetVisible { id, visible })?;
                 }
-                Patch::Navigate { .. } => {}
+                Patch::SetEnabled { .. } | Patch::SetOpacity { .. } | Patch::Navigate { .. } => {}
             }
         }
         self.engine.send(EngineCommand::ComputeLayout { width, height })

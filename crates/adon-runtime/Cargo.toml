@@ -5,8 +5,15 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = []
+python = ["dep:pyo3"]
+
 [dependencies]
+adon-compiler = { path = "../adon-compiler" }
 adon-engine = { path = "../adon-engine" }
 crossbeam-channel.workspace = true
+pyo3 = { workspace = true, optional = true }
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true

@@ -7,6 +7,11 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 1 Core Proof (Compiled Blueprint IR + Live Embedded `PyO3` Bridge + `adon run` + `counter-busy-python`):**
+  - `adon-compiler`: added `ir.rs` (`CompiledScreen`, `CompiledNode`, `compile_screen`, `compile_project_screen`) resolving `:root` `$tokens`, selectors, `:hover`/`:pressed` overrides, `{expr}` templates, `widget_ids`, and event handlers.
+  - `adon-engine`: split layout vs paint dirty tracking (`layout_version` + `LayoutCache`), added `enabled`/`opacity` support and centered `Button` text rendering, and added pure-Rust `Animator` / `SpringState` physics (`anim.rs`).
+  - `python/adon/runtime` & `adon-runtime`: added safe zero-`eval` expression evaluator (`binding.py`), coalescing `ScreenHost`, `build_scene_tree`, and `PyO3` `LiveAppSession` (releasing the GIL while idle; `0.219 ms` avg tap latency).
+  - `adon-cli`, `platforms/desktop` & `examples/counter-busy-python`: added `adon run`, `--app`, `--headless-app-png`, and `--bench-busy-python` (120 frames at `0.939 ms` avg with **0 dropped frames** during heavy Python worker execution).
 - **Phase 0.7 Production GPU & Complex-Script Text Engine (`adon-engine` + `platforms/desktop`):**
   - `adon-engine` (`#![forbid(unsafe_code)]`): upgraded `SceneTree` (`Color`, `LinearGradient`, `Shadow`, `PaintStyle`, `FlexWrap`, `AlignItems`, `JustifyContent`, hover/pressed interaction states, scroll offsets, reverse-paint hit testing), added `TextEngine` (`parley 0.13` complex-script shaping + quantized layout cache), upgraded `taffy 0.7` layout with intrinsic text measurement, and implemented `WgpuVelloBackend` (`wgpu 30` + `vello 0.12` behind `gpu` feature + PNG offscreen readback).
   - `platforms/desktop` (`adon-desktop`, `#![forbid(unsafe_code)]`): added `winit 0.30` interactive GPU window (resize/HiDPI, hover/click hit testing, scroll wheel) and `--headless-png` showcase benchmark (405 nodes, 100 rounded cards, Latin + Tamil + Arabic + emoji: `3.913 ms` warm frame time on Vulkan; `10.56 MiB` release binary).

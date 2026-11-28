@@ -1,6 +1,7 @@
 //! Parser and validator for `.adon` layout markup.
 
 use crate::diagnostic::{Diagnostic, Position};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use strsim::levenshtein;
 
@@ -38,8 +39,8 @@ pub const KNOWN_COMPONENTS: &[&str] = &[
 /// Lowercase structural directives permitted inside `.adon` files.
 pub const KNOWN_DIRECTIVES: &[&str] = &["if", "else", "for", "slot", "empty", "await", "item"];
 
-/// A segment inside a mixed attribute template such as `class='badge {tone}'`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A segment inside a mixed attribute or text template such as `class='badge {tone}'`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TemplatePart {
     /// Literal text segment.
     Text(String),
@@ -48,7 +49,7 @@ pub enum TemplatePart {
 }
 
 /// Value attached to an `.adon` element attribute.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AttrValue {
     /// Static string literal, e.g. `kind='primary'`.
     Literal(String),
@@ -206,13 +207,11 @@ fn suggest_tag(tag: &str) -> Option<&'static str> {
     best.map(|(_, s)| s)
 }
 
-fn parse_attr_value(raw: &str) -> AttrValue {
-    let trimmed = raw.trim();
-    if trimmed.starts_with('{') && trimmed.ends_with('}') && trimmed[1..trimmed.len() - 1].find(['{', '}']).is_none() {
-        return AttrValue::Binding(trimmed[1..trimmed.len() - 1].trim().to_owned());
-    }
+/// Splits text containing `{expr}` placeholders into ordered [`TemplatePart`] segments.
+#[must_use]
+pub fn parse_template_parts(raw: &str) -> Vec<TemplatePart> {
     if !raw.contains('{') {
-        return AttrValue::Literal(raw.to_owned());
+        return if raw.is_empty() { Vec::new() } else { vec![TemplatePart::Text(raw.to_owned())] };
     }
     let mut parts = Vec::new();
     let mut rest = raw;
@@ -233,7 +232,18 @@ fn parse_attr_value(raw: &str) -> AttrValue {
     if !rest.is_empty() {
         parts.push(TemplatePart::Text(rest.to_owned()));
     }
-    AttrValue::Template(parts)
+    parts
+}
+
+fn parse_attr_value(raw: &str) -> AttrValue {
+    let trimmed = raw.trim();
+    if trimmed.starts_with('{') && trimmed.ends_with('}') && trimmed[1..trimmed.len() - 1].find(['{', '}']).is_none() {
+        return AttrValue::Binding(trimmed[1..trimmed.len() - 1].trim().to_owned());
+    }
+    if !raw.contains('{') {
+        return AttrValue::Literal(raw.to_owned());
+    }
+    AttrValue::Template(parse_template_parts(raw))
 }
 
 struct Parser<'a> {

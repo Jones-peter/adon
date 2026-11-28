@@ -1,0 +1,43 @@
+:root {
+  $primary: #4f46e5;
+  $surface: #0f172a;
+  $radius: 14;
+}
+
+.page {
+  padding: 28;
+  gap: 16;
+}
+
+.title {
+  font-size: 26;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.metric {
+  font-size: 22;
+  font-weight: 600;
+  color: #38bdf8;
+}
+
+.status {
+  font-size: 15;
+  color: #cbd5e1;
+}
+
+.pulse-card {
+  background: #1e293b;
+  border-color: #4f46e5;
+  border-width: 1.5;
+  padding: 16;
+}
+
+.pulse-text {
+  font-size: 14;
+  color: #e2e8f0;
+}
+
+.actions {
+  gap: 12;
+}

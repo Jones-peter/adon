@@ -7,6 +7,10 @@ All notable changes are recorded here using
 ## Unreleased
 
 ### Added
+- **Phase 1 Core Proof (Live Compiler → GPU → Embedded Python Bridge & `adon run`):**
+  - Compiled `.adon` + `.adon.css` blueprint IR (`ir.rs`) with `$token` resolution, `{expr}` bindings, and event maps rendered through `adon-engine` (`LayoutCache`, `Animator` springs, opacity/enabled controls).
+  - Added safe zero-`eval` `ScreenHost` + `PyO3` `LiveAppSession` (`0.219 ms` warm tap latency, `1,000`-mutation batch coalescing in `1.028 ms`, and **0 dropped GPU frames** at `0.939 ms` avg during heavy Python worker activity in `examples/counter-busy-python`).
+  - Added `adon run` CLI command launching apps interactively in `adon-desktop`.
 - **Phase 0.7 GPU & Complex-Script Engine (`adon-engine` + `adon-desktop`):**
   - Added pure-Rust `TextEngine` (`parley 0.13` shaping & layout cache), `taffy` text-measured flex layout, rich scene paint primitives (solid/linear-gradient fills, drop shadows, borders, scroll offsets, reverse-paint `hit_test`), and `WgpuVelloBackend` (`wgpu 30` + `vello 0.12`).
   - Added `platforms/desktop` (`adon-desktop`) interactive GPU window (`winit 0.30`) and `--headless-png` showcase benchmark (`3.913 ms` warm total frame time for 100 cards + multi-script text on Vulkan).

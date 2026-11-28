@@ -89,6 +89,62 @@ pub fn compute_layout_with_text(
     Ok(out)
 }
 
+/// Caching wrapper around [`compute_layout_with_text`] that skips `taffy` relayout
+/// when only paint attributes (hover, pressed, opacity, color) or animation ticks change.
+#[derive(Debug, Default)]
+pub struct LayoutCache {
+    last_layout_version: u64,
+    last_width_bits: u32,
+    last_height_bits: u32,
+    has_cached: bool,
+    rects: HashMap<NodeId, LayoutRect>,
+    /// Number of frames served from cache without recomputing `taffy`.
+    pub hits: u64,
+    /// Number of full `taffy` layout recomputations performed.
+    pub misses: u64,
+}
+
+impl LayoutCache {
+    /// Creates an empty [`LayoutCache`].
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Clears cached rects so the next call recomputes layout.
+    pub fn invalidate(&mut self) {
+        self.has_cached = false;
+    }
+
+    /// Returns cached layout rects when `(tree.layout_version, width, height)` is unchanged.
+    pub fn compute(
+        &mut self,
+        tree: &SceneTree,
+        text_engine: &mut TextEngine,
+        width: f32,
+        height: f32,
+    ) -> Result<&HashMap<NodeId, LayoutRect>, LayoutError> {
+        let w_bits = width.to_bits();
+        let h_bits = height.to_bits();
+        if self.has_cached
+            && self.last_layout_version == tree.layout_version
+            && self.last_width_bits == w_bits
+            && self.last_height_bits == h_bits
+        {
+            self.hits += 1;
+            return Ok(&self.rects);
+        }
+
+        self.misses += 1;
+        self.rects = compute_layout_with_text(tree, text_engine, width, height)?;
+        self.last_layout_version = tree.layout_version;
+        self.last_width_bits = w_bits;
+        self.last_height_bits = h_bits;
+        self.has_cached = true;
+        Ok(&self.rects)
+    }
+}
+
 fn build_taffy_node(
     tree: &SceneTree,
     id: NodeId,
@@ -282,5 +338,34 @@ mod tests {
         assert!(rects[&NodeId(4)].y > rects[&NodeId(2)].y + 40.0);
         assert!(rects[&NodeId(4)].width > 10.0);
         assert!(rects[&NodeId(4)].height > 10.0);
+    }
+
+    #[test]
+    fn layout_cache_skips_relayout_for_paint_only_mutations() {
+        let mut tree = SceneTree::new();
+        let mut root = SceneNode::new(NodeId(1), "Column");
+        root.style.width = Some(300.0);
+        root.children = vec![NodeId(2)];
+        let mut child = SceneNode::new(NodeId(2), "Text");
+        child.text = "Hello".to_owned();
+        tree.insert(root);
+        tree.insert(child);
+
+        let mut text = TextEngine::new();
+        let mut cache = LayoutCache::new();
+
+        let _ = cache.compute(&tree, &mut text, 300.0, 400.0).unwrap();
+        assert_eq!((cache.hits, cache.misses), (0, 1));
+
+        // Paint-only updates (hover/opacity) must hit the cache.
+        tree.set_hovered(NodeId(2), true);
+        tree.set_opacity(NodeId(2), 0.75);
+        let _ = cache.compute(&tree, &mut text, 300.0, 400.0).unwrap();
+        assert_eq!((cache.hits, cache.misses), (1, 1));
+
+        // Text change must invalidate layout and trigger a cache miss.
+        tree.set_text(NodeId(2), "Hello adon!");
+        let _ = cache.compute(&tree, &mut text, 300.0, 400.0).unwrap();
+        assert_eq!((cache.hits, cache.misses), (1, 2));
     }
 }

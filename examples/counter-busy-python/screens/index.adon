@@ -1,0 +1,15 @@
+<Screen title='Counter · Busy Python Proof'>
+  <Column class='page'>
+    <Text id='title_label' class='title'>adon Non-Blocking Bridge Proof</Text>
+    <Text id='count_label' class='metric'>Count: {count}</Text>
+    <Text id='status_label' class='status'>Worker: {status}</Text>
+    <Card id='pulse_box' class='pulse-card'>
+      <Text class='pulse-text'>60/120 Hz Rust GPU Animation Pulse</Text>
+    </Card>
+    <Row class='actions'>
+      <Button id='inc_btn' kind='primary' on_tap='increment'>+1 Increment</Button>
+      <Button id='work_btn' kind='secondary' on_tap='run_heavy_work'>Run Heavy Python</Button>
+      <Button id='storm_btn' kind='secondary' on_tap='patch_storm'>1000x Patch Storm</Button>
+    </Row>
+  </Column>
+</Screen>

@@ -60,3 +60,17 @@ fn doctor_json_emits_valid_json() {
     let parsed: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert!(parsed["checks"].is_array());
 }
+
+#[test]
+fn check_busy_python_example_and_run_help_succeed() {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out_check = Command::new(adon_bin())
+        .args(["check", repo_root.join("examples/counter-busy-python").to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(out_check.status.success(), "busy-python check failed: {}", String::from_utf8_lossy(&out_check.stderr));
+
+    let out_run_help = Command::new(adon_bin()).args(["run", "--help"]).output().unwrap();
+    assert!(out_run_help.status.success());
+    assert!(String::from_utf8_lossy(&out_run_help.stdout).contains("adon run"));
+}
