@@ -1,0 +1,27 @@
+:root {
+  --md-primary-fg-color: #4f46e5;
+  --md-accent-fg-color: #6366f1;
+}
+
+.md-typeset code {
+  border-radius: 4px;
+}
+
+.md-typeset table:not([class]) th {
+  font-weight: 600;
+}
+
+.adon-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+}
+
+[data-md-color-scheme="slate"] .adon-badge {
+  background: rgba(129, 140, 248, 0.18);
+  color: #a5b4fc;
+}

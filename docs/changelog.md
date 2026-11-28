@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes are recorded here using
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) conventions and
+[Semantic Versioning](https://semver.org).
+
+## Unreleased
+
+### Added
+- **Dual License (`ADR-0004`):** Applied `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
+- **Architecture & Distribution Decisions (`ADR-0004`–`ADR-0008`):**
+  - Standardized **`.adon.css`** as adon's style file extension (`ADR-0004`).
+  - Locked mobile-first rollout (**Android → iOS + `adon Go` via macOS CI → Packages/Security/Tooling → Windows/Desktop → Web**) enabling zero-MacBook QR previewing on Android and iPhone via **`adon Go`** (`ADR-0005`).
+  - Locked top-3 headline strengths, strict opt-in telemetry (`ADON_TELEMETRY=1`), and core `adon mcp` / optional `adon-gen` packaging (`ADR-0006`).
+  - Adopted formal **Hybrid Component Contract** (`native` | `custom` | `adaptive` + swappable native handlers + platform escape hatches) (`ADR-0007`).
+  - Adopted **Flutter-style Official Site SDK Distribution** (`adon.dev/install`, `stable`/`beta`/`nightly` channels, `adon upgrade`, `adon doctor`, lazy artifact cache, zero Rust needed for app devs) (`ADR-0008`).
+- **Competitive Research:** Added `docs/research/competitor-analysis.md` comparing Flutter, React Native (New Architecture), .NET MAUI, and Kotlin/Compose Multiplatform with concrete resolution plans.
+- **Planning hub (`plans/`):** Master blueprint, open questions decision worksheet (`O1`–`O13`), traceable requirements (`FR-*` / `NFR-*`), target repo & crate structure, test strategy, risk register, reusable checklists, ADRs (`ADR-0001`–`ADR-0006`), and Phase 0–7 execution plans.
+- **Hostable documentation site (`docs/` & `mkdocs.yml`):** Complete MkDocs Material site covering guides, architecture & concurrency, `adon Go` Mac-less mobile workflow, rendering & complex-script text, security model, package authoring & provider contracts, planned CLI/toml/components/Python references, Redoc Registry OpenAPI 3.1 draft, `llms.txt`, and hosting instructions.
+- **GitHub Pages Docs CI:** Strict `mkdocs build --strict` check and deploy workflow.
+- **RFCs & Ideas:** Public RFC process (`0001`–`0003`) and initial `ideas/` proposals.
+- **Community & Governance Foundations:** `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `SECURITY.md`, `SUPPORT.md`, and `MAINTAINERS.md`.

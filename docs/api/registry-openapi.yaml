@@ -1,0 +1,205 @@
+openapi: 3.1.0
+info:
+  title: adon Package Registry API
+  version: 0.1.0-draft
+  summary: Package discovery, metadata, and publishing API for the adon ecosystem (RFC-0003).
+  description: |
+    Draft OpenAPI 3.1 contract for the adon Package Registry (Phase 5).
+    Every published tarball is pinned by SHA-256 checksum in `adon.lock`
+    and includes declared permissions for pre-install review.
+  license:
+    name: MIT OR Apache-2.0
+servers:
+  - url: https://registry.adon.dev/api/v1
+    description: Planned production registry (draft placeholder)
+paths:
+  /packages:
+    get:
+      summary: Search packages
+      description: Search published packages by query string, kind, or compatibility floor.
+      parameters:
+        - name: q
+          in: query
+          description: Free-text search query
+          schema:
+            type: string
+        - name: kind
+          in: query
+          description: Filter by package kind
+          schema:
+            type: string
+            enum:
+              - icon-pack
+              - ui-kit
+              - theme
+              - auth-provider
+              - data-adapter
+              - service
+              - device-plugin
+              - template
+              - tool
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: Matching packages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PackageSummary"
+                  total:
+                    type: integer
+  /packages/{name}:
+    get:
+      summary: Get package details and versions
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Package metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageDetail"
+        "404":
+          description: Package not found
+  /packages/{name}/{version}:
+    get:
+      summary: Get specific version manifest and checksum
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Version release details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionRelease"
+        "404":
+          description: Version not found
+  /packages/{name}/publish:
+    post:
+      summary: Publish a signed package release
+      description: Requires publisher 2FA / OIDC provenance token.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishRequest"
+      responses:
+        "201":
+          description: Package version published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionRelease"
+        "401":
+          description: Authentication required
+        "409":
+          description: Version already exists
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    PackageSummary:
+      type: object
+      required: [name, kind, latest_version, description]
+      properties:
+        name:
+          type: string
+          example: adon-icons-lucide
+        kind:
+          type: string
+          example: icon-pack
+        latest_version:
+          type: string
+          example: 1.2.0
+        description:
+          type: string
+        verified:
+          type: boolean
+    PackageDetail:
+      type: object
+      required: [name, kind, repository, versions]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+        repository:
+          type: string
+          format: uri
+        license:
+          type: string
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/VersionRelease"
+    VersionRelease:
+      type: object
+      required: [version, sha256, tarball_url, adon_range, permissions, yanked]
+      properties:
+        version:
+          type: string
+          example: 1.2.0
+        sha256:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+        tarball_url:
+          type: string
+          format: uri
+        adon_range:
+          type: string
+          example: ">=0.2,<1.0"
+        permissions:
+          type: object
+          additionalProperties:
+            type: string
+        yanked:
+          type: boolean
+    PublishRequest:
+      type: object
+      required: [version, manifest_toml, sha256, signature]
+      properties:
+        version:
+          type: string
+        manifest_toml:
+          type: string
+        sha256:
+          type: string
+        signature:
+          type: string

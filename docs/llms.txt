@@ -1,0 +1,24 @@
+# adon — Machine-Readable Documentation Summary (llms.txt)
+
+> Build fast, beautiful Android, iOS, Windows/Desktop and web apps in Python
+> with a clean four-file split and a Rust rendering engine.
+
+Status: Phase 0 (Planning, Group A Decisions Locked, Hostable Docs complete; code implementation starting next).
+License: MIT OR Apache-2.0.
+
+## Core Principles & Invariants
+1. Four file kinds only: `.adon` (layout markup), `.py` (Python logic), `.adon.css` (styles/tokens), `adon.toml` (manifest/permissions/network).
+2. No `<script>` or `<style>` in `.adon`. No widget building in `.py`.
+3. Python never draws and never runs in the frame loop. Rust owns scene graph, layout (`taffy`), text shaping, scroll physics, animations, and GPU rendering.
+4. Python (`AppLoop` asyncio thread) and Rust engine communicate strictly via owned messages (coalesced UI patches -> Rust; ordered events -> Python).
+5. Blocking Python calls go through `await run_in_thread(fn)`.
+6. Rollout order: Android (+ `adon Go` APK) -> iOS (+ `adon Go` via GitHub Actions `macos-latest` CI, zero MacBook needed) -> Packages/Security/Tooling -> Windows/Desktop -> Web.
+7. Capabilities and network hosts are denied by default until declared in `adon.toml`.
+8. Third-party native plugins run in a WASM (`wasmtime`) sandbox.
+
+## Documentation Map
+- Guide: `install/index.md`, `index.md`, `getting-started.md`, `concepts/four-files.md`, `concepts/markup.md`, `concepts/styling.md`, `concepts/routing.md`, `concepts/state-and-actions.md`
+- Architecture & Research: `architecture/overview.md`, `architecture/hybrid-components.md`, `architecture/adon-go-and-mobile-workflow.md`, `architecture/concurrency.md`, `architecture/rendering-and-text.md`, `architecture/security.md`, `research/competitor-analysis.md`, `decisions/index.md`
+- Packages: `packages/overview.md`, `packages/authoring.md`, `packages/providers.md`
+- Reference: `reference/cli.md`, `reference/adon-toml.md`, `reference/components.md`, `reference/python-api.md`, `api/index.md`, `api/registry-openapi.yaml`
+- Project: `roadmap.md`, `open-decisions.md`, `changelog.md`, `contributing/index.md`, `contributing/hosting-docs.md`

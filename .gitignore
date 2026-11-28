@@ -1,0 +1,42 @@
+# --- build output ---
+/target/
+/build/
+/dist/
+/site/
+*.egg-info/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+
+# --- editor and OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# --- AI agent instructions: kept local, never pushed to GitHub ---
+# Antigravity workspace folder (current name and the older name it still reads)
+.agents/
+.agent/
+# Other agent tools, in case you use them
+AGENT.md
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.cursor/
+.cursorrules
+.windsurf/
+
+# --- secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.keystore
+*.jks

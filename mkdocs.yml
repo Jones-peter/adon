@@ -1,0 +1,98 @@
+site_name: adon
+site_description: Build fast, beautiful Android, iOS, Windows/Desktop and web apps in Python.
+site_url: https://OWNER.github.io/adon/
+repo_url: https://github.com/OWNER/adon
+repo_name: OWNER/adon
+edit_uri: edit/main/docs/
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra_css:
+  - stylesheets/extra.css
+
+nav:
+  - Home: index.md
+  - Guide:
+      - Install SDK: install/index.md
+      - Getting started: getting-started.md
+      - The four files: concepts/four-files.md
+      - Markup (.adon): concepts/markup.md
+      - Styling (.adon.css): concepts/styling.md
+      - Routing: concepts/routing.md
+      - State and actions: concepts/state-and-actions.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - Hybrid components: architecture/hybrid-components.md
+      - adon Go & Mac-less mobile: architecture/adon-go-and-mobile-workflow.md
+      - Concurrency and speed: architecture/concurrency.md
+      - Rendering and text: architecture/rendering-and-text.md
+      - Security model: architecture/security.md
+      - Competitor analysis: research/competitor-analysis.md
+      - Locked decisions (ADRs): decisions/index.md
+  - Packages:
+      - The ecosystem: packages/overview.md
+      - Writing a package: packages/authoring.md
+      - Provider contracts: packages/providers.md
+  - Reference:
+      - CLI: reference/cli.md
+      - adon.toml: reference/adon-toml.md
+      - Components: reference/components.md
+      - Python API: reference/python-api.md
+      - Registry API (Redoc): api/index.md
+  - Contributing:
+      - Start here: contributing/index.md
+      - RFC process: contributing/rfcs.md
+      - Hosting these docs: contributing/hosting-docs.md
+      - Triage and issues: maintainers/triage.md
+      - Releasing: maintainers/releasing.md
+      - Security response: maintainers/security-response.md
+  - Roadmap:
+      - Phases & gates: roadmap.md
+      - Open decisions: open-decisions.md
+      - Changelog: changelog.md
