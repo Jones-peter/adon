@@ -1,0 +1,12 @@
+[package]
+name = "adon-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+adon-engine = { path = "../adon-engine" }
+crossbeam-channel.workspace = true
+serde.workspace = true
+thiserror.workspace = true

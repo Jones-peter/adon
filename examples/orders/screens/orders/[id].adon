@@ -1,0 +1,6 @@
+<Screen title='Order Detail'>
+  <Column class='page'>
+    <Text id='header' class='title'>Order #{id}</Text>
+    <Button id='back_btn' on_tap='go_back'>Back</Button>
+  </Column>
+</Screen>

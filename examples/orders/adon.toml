@@ -1,0 +1,10 @@
+[app]
+name = "Orders"
+id = "dev.adon.examples.orders"
+version = "0.1.0"
+targets = ["android", "ios", "desktop", "web"]
+
+[permissions]
+
+[network]
+allow = ["api.example.com"]

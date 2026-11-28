@@ -1,0 +1,6 @@
+<Component name='OrderCard' props='order: dict'>
+  <Card class='order-card'>
+    <Text class='title'>{order.customer}</Text>
+    <Text class='muted'>{order.total}</Text>
+  </Card>
+</Component>

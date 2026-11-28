@@ -7,6 +7,11 @@ All notable changes are recorded here using
 ## Unreleased
 
 ### Added
+- **Phase 0 Rust & Python Foundation:**
+  - `adon-compiler`: `.adon` & `.adon.css` parser/validator with `<script>`/`<style>`/`!important`/`float` rejection and "did you mean" diagnostics.
+  - `adon-engine` & `adon-runtime`: `taffy` layout, retained `SceneTree` (`RenderMode`), `RenderBackend` trait, dedicated engine thread, and coalescing `PatchBatch` bridge.
+  - `adon-cli`: `adon new`, `adon check`, `adon doctor`, and example apps `counter` and `orders`.
+  - `python/adon`: thread-safe `state`, `computed`, `effect`, `batch`, `StateRegistry`, `@action`, `@store`, `Screen`, `AppLoop`, `run_in_thread`, and `adon.testing.mount`.
 - **Dual License (`ADR-0004`):** Applied `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 - **Architecture & Distribution Decisions (`ADR-0004`–`ADR-0008`):**
   - Standardized **`.adon.css`** as adon's style file extension (`ADR-0004`).

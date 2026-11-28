@@ -5,11 +5,12 @@
 adon is an open-source cross-platform app framework. You write logic in Python,
 layout in `.adon` markup, style in `.adon.css`, and a Rust engine draws every pixel.
 
-> **Status: Phase 0 (Planning, Decisions & Documentation).**
-> Group A architectural decisions are locked (`MIT OR Apache-2.0`, `.adon.css`,
-> mobile-first rollout with **`adon Go`** for Mac-less iOS/Android QR live
-> testing). Core implementation begins next—see [plans/STATUS.md](plans/STATUS.md)
-> and [plans/phases/phase-0-foundation.md](plans/phases/phase-0-foundation.md).
+> **Status: Phase 0 (Foundation in progress).**
+> Architectural decisions (`ADR-0001`–`ADR-0014`), the initial Rust workspace
+> (`adon-compiler`, `adon-engine`, `adon-runtime`, `adon-cli`), the Python
+> reactive runtime (`python/adon`), example apps, and hostable docs (`docs/`)
+> exist and pass tests locally. GPU rendering, `adon Go`, mobile targets, and
+> the package registry follow the [ROADMAP.md](ROADMAP.md).
 
 ## The idea in 30 seconds
 
@@ -85,12 +86,18 @@ for the full architecture.
 | Secure by default | Permissions and network access are declared in `adon.toml` and enforced at runtime. Third-party native plugins run sandboxed in WASM. |
 | An ecosystem | Icons, UI kits, themes, auth and database adapters are packages installed with one command. |
 
-## Preview the documentation today
+## Try what exists locally today
 
-The documentation site is built with MkDocs Material and is ready to preview or
-host locally:
+Requirements: Rust (stable), Python 3.11+, git.
 
 ```bash
+cargo test --workspace            # run all Rust compiler, engine, runtime & CLI tests
+python -m pytest                  # run the Python reactive & runtime tests
+cargo run -q -p adon-cli -- check examples/counter
+cargo run -q -p adon-cli -- check examples/orders
+cargo run -q -p adon-cli -- doctor
+
+# Preview or verify the documentation site:
 python -m pip install -r docs/requirements.txt
 mkdocs serve            # live preview at http://127.0.0.1:8000
 mkdocs build --strict   # verify zero broken links and generate static site/
@@ -103,15 +110,15 @@ deploying to GitHub Pages, Cloudflare Pages, Netlify, or Vercel.
 
 | Path | Status | What lives here |
 | --- | --- | --- |
-| `plans/` | Active | Master plan, SDK distribution plan, open questions, requirements, ADRs (`ADR-0001`–`0008`), checklists, Phase 0–7 plans |
+| `plans/` | Active | Master plan, SDK distribution plan, open questions, requirements, ADRs (`ADR-0001`–`0014`), checklists, Phase 0–7 plans |
 | `docs/` | Active | Hostable documentation site (SDK install guide, hybrid components, competitor analysis, Redoc Registry API draft) |
 | `rfcs/` | Active | Design proposals for major changes (`0001`–`0003`) |
 | `ideas/` | Active | Early, informal ideas not yet ready for RFCs |
-| `.github/workflows/docs.yml` | Active | GitHub Pages CI deployment for documentation |
-| `crates/` | Planned (Phase 0+) | `adon-compiler`, `adon-engine`, `adon-runtime`, `adon-cli`, `adon-lsp`, `adon-wasm` |
-| `python/adon/` | Planned (Phase 0+) | Python runtime: state, actions, screens, stores, app loop |
-| `platforms/` | Planned (Phase 0–6) | `adon-go` (Android & iOS), `android`, `ios`, `desktop`, `web` |
-| `examples/` | Planned (Phase 0+) | Sample apps that must always pass `adon check` |
+| `.github/workflows/` | Active | Rust/Python CI and GitHub Pages docs deployment |
+| `crates/` | Phase 0 (Active) | `adon-compiler`, `adon-engine`, `adon-runtime`, `adon-cli` (`adon-lsp`, `adon-wasm` in Phase 5) |
+| `python/adon/` | Phase 0 (Active) | Python runtime: `state`, `computed`, `effect`, `batch`, `StateRegistry`, `@action`, `@store`, `Screen`, `AppLoop` |
+| `examples/` | Phase 0 (Active) | `counter` and `orders` sample apps passing `adon check` |
+| `platforms/` | Planned (Phase 3–6) | `adon-go` (Android & iOS), `android`, `ios`, `desktop`, `web` |
 
 ## Contributing
 

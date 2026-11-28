@@ -1,0 +1,22 @@
+:root {
+  $primary: #4f46e5;
+  $surface: #ffffff;
+  $radius: 12;
+}
+
+.page {
+  padding: 20;
+  gap: 12;
+}
+
+.order-card {
+  padding: 16;
+  background: $surface;
+  border-radius: $radius;
+}
+
+@dark {
+  .order-card {
+    background: #1c1c24;
+  }
+}

@@ -1,0 +1,14 @@
+:root {
+  $primary: #4f46e5;
+  $surface: #ffffff;
+  $radius: 12;
+}
+
+.page {
+  padding: 24;
+  gap: 16;
+}
+
+.title {
+  font-size: 28;
+}

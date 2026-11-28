@@ -41,54 +41,26 @@ to Groups B and C.
 
 ---
 
-## Group B — Decide via Phase 0–3 Spikes & Prototyping
+## Group B — Decided & Locked (`2026-11-28`)
 
-### O3 — Rendering backend: `wgpu` (Vello / custom) vs Skia (`skia-safe`) `[OPEN]`
-- **Context:** Must support Android (Vulkan/GLES), iOS (Metal), Windows/Desktop (Vulkan/Metal/DX12), and Web (WebGPU/WebGL) with crisp text, shadows, rounded rects, and minimal binary bloat.
-- **Options:**
-  1. **`wgpu` + Vello (or custom `wgpu` 2D batcher) + `parley`/`cosmic-text`/`rustybuzz`** — 100% pure Rust, unified WebGPU/Metal/Vulkan/DX12, small binary footprint, clean WASM/iOS cross-compilation from CI.
-  2. **`skia-safe` (Skia C++ bindings)** — Battle-tested 2D primitives & shadows; heavy C++ toolchain across Android/iOS/Windows/WASM and larger binary footprint.
-- **Recommendation:** Run the **Phase 0 desktop spike** implementing identical test scenes (rounded rects, gradients, shadows, Tamil/Arabic/Latin text) on both and decide in **`ADR-0009`** using measured frame time, binary size, and mobile cross-compile complexity.
-- **Decision:** _Pending Phase 0 Spike._
+### O3 — Rendering backend: `wgpu` + Vello (with fragment fallback) `[DECIDED / LOCKED]`
+- **Decision (`2026-11-28`):** Pure-Rust **`wgpu` + `Vello`** behind a `RenderBackend` trait (with a lightweight fragment-shader fallback for older mobile GPUs) + **`Parley`/`rustybuzz`** complex-script text shaping (`L16`, `ADR-0009`). Still empirically benchmarked in the Phase 0 desktop spike before Phase 1 scene implementation.
 
-### O6 — Python embedding & free-threading strategy `[OPEN]`
-- **Context:** Needs minimal mobile size (targeting 10–30 MB compressed overhead to verify), fast cold start, and clean ARM64 packaging on Android and iOS.
-- **Options:**
-  1. **Official CPython 3.13+ Android (PEP 738) & iOS (PEP 730) Tier-3 builds**, stripping unused stdlib and shipping `.pyc` bytecode; test `3.13t`/`3.14t` free-threaded builds in parallel CI.
-  2. **BeeWare (`Python-Android` / `Python-Apple-support`) or Chaquopy** as fallback if official PEP 738/730 tooling lags on specific NDK/Xcode versions.
-- **Recommendation:** Evaluate **Official CPython 3.13+/3.14 builds first**, keeping BeeWare's support scripts as reference/fallback, and support standard GIL + free-threaded (`3.14t`) cleanly in `adon-runtime`.
-- **Decision:** _Pending Phase 3–4 Prototypes (floor 3.11+ on dev host confirmed)._
+### O6 — Python embedding & free-threading strategy `[DECIDED / LOCKED]`
+- **Decision (`2026-11-28`):** Official **CPython 3.13/3.14 Tier-3 mobile builds** (Android PEP 738 + iOS PEP 730) with stripped `.pyc` `stdlib.zip` (BeeWare scripts as fallback reference) + **Free-Threaded (`3.13t`/`3.14t`)** ready runtime (`L17`, `ADR-0010`). Track `concurrent.interpreters` for future plugin isolation.
 
-### O7 — State-preserving hot reload across `.py` edits `[OPEN]`
-- **Context:** `.adon` and `.adon.css` hot reload cleanly via engine scene diffing; `.py` edits require preserving `@store` and `Screen` state across `adon run` → `adon Go` wire updates.
-- **Options:**
-  1. **Runtime-owned state cells:** `@store` and `Screen` reactive `state()` values live in a persistent runtime state map keyed by screen/store ID; reloading a `.py` module swaps class methods/handlers in place and re-binds reactive descriptors.
-  2. **Full screen restart with serialized state snapshot** (simpler, drops transient closures/scroll state unless explicitly serialized).
-- **Recommendation:** **Option 1** for method/UI edits with clean fallback to **Option 2** (explicit notice in overlay) when class schemas or `adon.toml` change structurally.
-- **Decision:** _Pending Phase 2 Design._
+### O7 — State-preserving hot reload across `.py` edits `[DECIDED / LOCKED]`
+- **Decision (`2026-11-28`):** **Runtime-owned immortal `StateRegistry` cells** + in-place method/handler hot-swap over `adon run` → `adon Go` WebSocket deltas, with clean single-screen reset fallback + toast when structural schemas change (`L18`, `ADR-0011`).
 
 ---
 
-## Group C — Decide Before Phases 5–6
+## Group C — Decided & Locked (`2026-11-28`)
 
-### O8 — Package registry architecture `[OPEN]`
-- **Options:**
-  1. **Git-based sparse index + GitHub Releases / object storage tarballs** (near-zero hosting cost, easy mirror/audit).
-  2. **Dedicated hosted service + PostgreSQL + S3/R2 + CDN** (rich search, stats, OIDC trusted publishing, higher ops burden).
-- **Recommendation:** Start Phase 5 with a **sparse git/static JSON index** backed by OpenAPI (`docs/api/registry-openapi.yaml`), migrating cleanly to a dedicated hosted API before Phase 7 public launch.
-- **Decision:** _Pending Phase 5 RFC-0003._
+### O8 — Package registry architecture `[DECIDED / LOCKED]`
+- **Decision (`2026-11-28`):** **Cargo-style Sparse HTTP Static Index** + immutable content-addressed CDN/R2 tarballs (`SHA-256` pinned in `adon.lock`) + **OIDC / Sigstore** trusted publishing (`L19`, `ADR-0012`).
 
-### O4 — Web strategy `[OPEN]`
-- **Context:** Web is not simply another desktop OS; we must decide how Python application logic runs alongside our independent `wasm32` Rust rendering engine, balancing offline capability, initial download size, backend dependency, and browser security/input/accessibility integration:
-  1. **Pyodide / WASM (local browser Python):** Offline-capable, zero backend required, local Python execution; larger initial client download.
-  2. **Server-driven UI (remote Python over WebSocket):** Small client download, instant load; limited offline support, requires backend and active network.
-  3. **Hybrid (both modes from the same `.adon` / `.py` app):** Consumer sites default to server-driven, while offline PWAs and `play.adon.dev` use Pyodide/WASM.
-- **Recommendation:** Target **Option 3** long term, starting Phase 6 Web with whichever path gives fastest time-to-usable-app (likely Pyodide + aggressive stdlib trimming paired with the online Playground).
-- **Decision:** _Pending Phase 6 ADR._
+### O4 — Web strategy `[DECIDED / LOCKED]`
+- **Decision (`2026-11-28`):** **Dual-Mode Hybrid over our shared `Patch`/`UiEvent` protocol** (`L20`, `ADR-0013`) — supporting both **Server-Driven Thin Client** (`< 500 KB` initial load, Python on backend over WebSocket) and **WASM + Trimmed Pyodide Web Worker** (offline PWAs & `play.adon.dev`) from the same `.adon` / `.py` app.
 
-### O11 — Funding & sustainability `[OPEN]`
-- **Options:**
-  1. **Fiscal host (Open Collective / GitHub Sponsors) + optional paid cloud services (`adon build ios --cloud`, hosted team registries/CI caching).**
-  2. **Pure volunteer / grants only** (risk of maintainer burnout as CI and registry bandwidth grow).
-- **Recommendation:** **Option 1** — keep the framework, compiler, engine, CLI, `adon Go`, and core packages 100% open source and free forever; monetize optional cloud convenience infrastructure (cloud iOS builds, managed private registries) if needed to sustain CI runners and maintainers.
-- **Decision:** _Pending Pre-Launch._
+### O11 — Funding & sustainability `[DECIDED / LOCKED]`
+- **Decision (`2026-11-28`):** **100% Open-Source Core** (`MIT OR Apache-2.0` + Open Collective/Sponsors) + **Optional Expo EAS-style `adon Cloud`** (`adon build ios --cloud`, managed private registries, CI build cache) with zero paywalled core framework features (`L21`, `ADR-0014`).

@@ -1,0 +1,10 @@
+<Screen title='Orders'>
+  <Column class='page'>
+    <SearchField id='search' placeholder='Search orders...' on_change='search' />
+    <List id='orders_list' items='{visible}' item='OrderCard' on_refresh='load'>
+      <empty>
+        <EmptyState title='No orders yet' />
+      </empty>
+    </List>
+  </Column>
+</Screen>

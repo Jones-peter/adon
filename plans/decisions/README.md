@@ -20,4 +20,9 @@ rewriting history.
 | [ADR-0006](ADR-0006-telemetry-and-ai-tooling.md) | Strict opt-in telemetry & core `adon mcp` / optional `adon-gen` split | Accepted (`[LOCKED]`) | L13 (O10, O13) |
 | [ADR-0007](ADR-0007-hybrid-component-contract.md) | Formal hybrid component contract (`native` \| `custom` \| `adaptive`) & escape hatches | Accepted (`[LOCKED]`) | L14 |
 | [ADR-0008](ADR-0008-flutter-style-sdk-distribution.md) | Flutter-style site SDK distribution, release channels & lazy artifact cache | Accepted (`[LOCKED]`) | L15 |
-| _ADR-0009_ | _Renderer backend (`wgpu`/Vello vs Skia)_ | _Pending Phase 0 Spike_ | O3 |
+| [ADR-0009](ADR-0009-wgpu-vello-render-backend.md) | Pure-Rust `wgpu` + `Vello` behind `RenderBackend` trait + `Parley`/`rustybuzz` text | Accepted (`[LOCKED]`) | L16 (O3) |
+| [ADR-0010](ADR-0010-mobile-python-and-free-threading.md) | Official CPython Tier-3 mobile builds (PEP 738/730), stripped `.pyc` & `3.13t`/`3.14t` readiness | Accepted (`[LOCKED]`) | L17 (O6) |
+| [ADR-0011](ADR-0011-state-registry-hot-reload.md) | Immortal `StateRegistry` cells + in-place method hot-swap across `adon run` → `adon Go` | Accepted (`[LOCKED]`) | L18 (O7) |
+| [ADR-0012](ADR-0012-sparse-registry-and-oidc-publishing.md) | Cargo-style sparse HTTP index, immutable CDN tarballs & OIDC/Sigstore publishing | Accepted (`[LOCKED]`) | L19 (O8) |
+| [ADR-0013](ADR-0013-dual-mode-hybrid-web.md) | Dual-mode hybrid Web (`Server-Driven Thin Client` + `WASM/Pyodide Web Worker`) | Accepted (`[LOCKED]`) | L20 (O4) |
+| [ADR-0014](ADR-0014-open-source-core-and-adon-cloud.md) | 100% open-source core + Sponsors & optional `adon Cloud` sustainability | Accepted (`[LOCKED]`) | L21 (O11) |

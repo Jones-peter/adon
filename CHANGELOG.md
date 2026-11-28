@@ -7,6 +7,13 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 0 Rust Workspace & Core Crates:**
+  - `adon-compiler`: `.adon` markup and `.adon.css` parser/validator with `<script>`/`<style>`/`!important`/`float` rejection, Levenshtein component suggestions, duplicate ID checks, and `Document::ids()`.
+  - `adon-engine`: retained `SceneTree` (`RenderMode::Native | Custom | Adaptive`), `RenderBackend` trait, `taffy` flexbox layout, and dedicated `"adon-engine"` thread over `crossbeam-channel`.
+  - `adon-runtime`: versioned `Patch` / `UiEvent` protocol and coalescing `PatchBatch` / `RuntimeBridge`.
+  - `adon-cli`: `adon new`, `adon check` (including `--json` and `_layout*.adon` support), and Flutter-style `adon doctor`.
+- **Phase 0 Python Runtime (`python/adon`):** thread-safe `Signal`, `state`, `computed`, `effect` (with stale-dependency cleanup), `batch`, `StateRegistry`, `@action` (`.running`, `.error`, `once`, `retry`, async `debounce`, `reraise`), `@store`, `Screen`, `AppLoop`, `run_in_thread`, and `adon.testing.mount`.
+- **Examples & CI:** Added `examples/counter`, `examples/orders`, `scripts/check.ps1`/`.sh`, and `.github/workflows/ci.yml`.
 - **Dual License:** Applied `MIT OR Apache-2.0` via `LICENSE-MIT` and `LICENSE-APACHE` (`ADR-0004`).
 - **Locked Architecture Decisions (`ADR-0004`–`ADR-0008`):**
   - Standardized `.adon.css` extension for adon's styling dialect (`ADR-0004`).

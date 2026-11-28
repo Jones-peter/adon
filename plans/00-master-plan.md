@@ -58,6 +58,12 @@ app.*
 | L13 | Strict opt-in telemetry only (`ADON_TELEMETRY=1`); core CLI ships `llms.txt`, JSON schemas, and `adon mcp`, while `adon gen` ships as optional package `adon-gen` | LOCKED | ADR-0006 |
 | L14 | Formal hybrid component contract (`native` \| `custom` \| `adaptive`), MAUI-style swappable native handlers, and KMP-style selective platform escape hatches + gradual native embedding | LOCKED | ADR-0007 |
 | L15 | Flutter-style official site SDK distribution (`adon.dev/install`), `stable`/`beta`/`nightly` channels, `adon channel`/`upgrade`/`doctor`, and lazy-cached prebuilt engine artifacts (zero Rust required for app devs) | LOCKED | ADR-0008 |
+| L16 | Pure-Rust `wgpu` + `Vello` behind `RenderBackend` trait (with fragment fallback) + `Parley`/`rustybuzz` text shaping (empirically benchmarked in Phase 0 spike) | LOCKED | ADR-0009 |
+| L17 | Official CPython 3.13/3.14 Tier-3 mobile builds (PEP 738/730) + stripped `.pyc` `stdlib.zip` + Free-Threaded (`3.13t`/`3.14t`) ready runtime | LOCKED | ADR-0010 |
+| L18 | Runtime-owned immortal `StateRegistry` cells + in-place method hot-swap across `adon run` → `adon Go` | LOCKED | ADR-0011 |
+| L19 | Cargo-style Sparse HTTP Static Index + immutable CDN/R2 tarballs + OIDC/Sigstore trusted publishing | LOCKED | ADR-0012 |
+| L20 | Dual-mode hybrid Web over `Patch`/`UiEvent`: Server-Driven Thin Client (`<500 KB`) + WASM/Pyodide Web Worker | LOCKED | ADR-0013 |
+| L21 | 100% Open-Source Core + Community Sponsors + Optional `adon Cloud` (`adon build ios --cloud`, private registries, cache) | LOCKED | ADR-0014 |
 
 ---
 

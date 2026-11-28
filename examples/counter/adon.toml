@@ -1,0 +1,10 @@
+[app]
+name = "Counter"
+id = "dev.adon.examples.counter"
+version = "0.1.0"
+targets = ["android", "ios", "desktop", "web"]
+
+[permissions]
+
+[network]
+allow = []

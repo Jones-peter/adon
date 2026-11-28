@@ -1,0 +1,6 @@
+<Screen title='Counter'>
+  <Column class='page'>
+    <Text id='count_label' class='title'>Count: {count}</Text>
+    <Button id='inc_btn' kind='primary' on_tap='increment'>Add one</Button>
+  </Column>
+</Screen>

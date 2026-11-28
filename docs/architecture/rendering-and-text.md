@@ -15,18 +15,19 @@ readers.
   pull-to-refresh, and spring animations tick on the engine frame clock—never on
   Python timers.
 
-## Renderer evaluation (Phase 0 spike — Open Question O3)
+## Renderer architecture (`ADR-0009`: `wgpu` + Vello)
 
-In Phase 0, we benchmark two candidate 2D/GPU stacks side-by-side on our local
-Windows harness using an identical test scene (100 rounded cards, shadows,
-gradients, Latin + Tamil + emoji text) and evaluate Android/iOS CI buildability:
+`adon-engine` isolates all GPU drawing behind an internal **`RenderBackend`**
+trait and targets **pure-Rust `wgpu` + `Vello`** (with a lightweight
+fragment-shader fallback for older mobile GPUs lacking reliable compute shaders):
 
-| Candidate | Key Strengths | Key Trade-offs |
-| --- | --- | --- |
-| **`wgpu` + Vello (or custom 2D batcher)** | 100% pure Rust, unified Metal/Vulkan/DX12/WebGPU/GL, small binary footprint, clean Android/iOS/WASM cross-builds | Newer 2D ecosystem for subtle filters/shadows; compute shaders need testing on older mobile GPUs |
-| **`skia-safe` (Skia C++ bindings)** | Battle-tested 2D quality (used by Android, Chrome, Flutter), complete path/shadow/effect coverage | Heavy C++ cross-compilation across Android/iOS/Windows/WASM and larger binary footprint |
+- **Pure-Rust cross-compilation:** Unified Metal (iOS/macOS), Vulkan/GLES
+  (Android/Linux), DX12 (Windows), and WebGPU/WebGL2 (`wasm32`) builds without
+  heavy C++ Skia toolchains.
+- **Phase 0 empirical spike:** Benchmarks rounded cards, shadows, gradients,
+  and Latin + Tamil + emoji text on our Windows dev harness to validate frame
+  times, shader warmup cost, and binary footprint before Phase 1 scene work.
 
-The measured winner will be recorded in **`ADR-0009`** before Phase 1 begins.
 See [Hybrid components](hybrid-components.md) for how custom GPU primitives
 interoperate cleanly with native OS views (`TextField`, `VideoPlayer`, `MapView`).
 
@@ -35,8 +36,8 @@ interoperate cleanly with native OS views (`TextField`, `VideoPlayer`, `MapView`
 Many frameworks treat non-Latin scripts as an afterthought. adon makes
 **complex-script shaping** a day-one test requirement:
 
-- **Shaping & layout:** Evaluating `rustybuzz`, `parley`, and `cosmic-text` with
-  glyph atlas caching and automatic multi-script font fallback.
+- **Shaping & layout:** **`Parley` + `rustybuzz`** with glyph atlas caching and
+  automatic multi-script font fallback.
 - **First-class test coverage:** Every text layout and rendering milestone ships
   with automated golden tests for **Tamil**, **Devanagari**, **Arabic (RTL
   mirroring & bidi)**, mixed scripts, IME composition, and color emoji.

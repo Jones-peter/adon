@@ -1,0 +1,12 @@
+{
+  "rust-analyzer.check.command": "clippy",
+  "files.associations": {
+    "*.adon": "xml",
+    "*.adon.css": "css"
+  },
+  "python.testing.pytestArgs": ["python/tests"],
+  "python.testing.pytestEnabled": true,
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  }
+}

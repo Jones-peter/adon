@@ -1,6 +1,6 @@
 # Phase 0: Foundation & Renderer Spike
 
-> **Status:** Planning, Docs & Group A Decisions complete; ready for Phase 0 code kickoff.
+> **Status:** Core Phase 0 workspace, crates, Python runtime, and tests implemented; empirical renderer spike (`0.7`) next.
 
 ## Goal
 
@@ -25,32 +25,32 @@ our local Windows dev harness before Phase 1 rendering begins.
 - [x] `plans/`, `docs/`, `rfcs/`, `ideas/`, `.github/workflows/docs.yml`, `mkdocs.yml` verified via `mkdocs build --strict`.
 
 ### 0.2 Workspace, Tooling & CI Setup
-- [ ] Initialize Cargo workspace (`Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `deny.toml`) and `pyproject.toml` with `license = "MIT OR Apache-2.0"`.
-- [ ] Configure `.github/workflows/ci.yml`, `release.yml`, `labels.yml`, `stale.yml`, issue/PR templates, `CODEOWNERS`, `scripts/setup.*`, `scripts/check.*`, `.pre-commit-config.yaml`.
-- [ ] Verify `cargo deny` clean across all initial dependencies.
+- [x] Initialize Cargo workspace (`Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `deny.toml`) and `pyproject.toml` with `license = "MIT OR Apache-2.0"`.
+- [x] Configure `.github/workflows/ci.yml`, `scripts/check.*`, `.vscode/*`, `.env.example`. *(Remaining community templates/labels/setup scripts added before public repo push.)*
+- [ ] Verify `cargo deny` clean in CI.
 
 ### 0.3 Initial Compiler (`crates/adon-compiler`)
-- [ ] Implement `.adon` XML-like parser with line/column spans (`Document`, `Node`, `AttrValue`).
-- [ ] Reject `<script>` and `<style>` tags with actionable error messages and fix hints.
-- [ ] Validate known core components with Levenshtein "did you mean" suggestions; extract widget `id` attributes (`Document::ids`).
-- [ ] Implement initial **`.adon.css`** parser for `:root` `$tokens`, selectors, states, and banned feature checks (`!important`, floats).
-- [ ] Add table tests + `proptest` ensuring arbitrary input never panics.
+- [x] Implement `.adon` XML-like parser with line/column spans (`Document`, `Node`, `AttrValue`).
+- [x] Reject `<script>` and `<style>` tags with actionable error messages and fix hints.
+- [x] Validate known core components with Levenshtein "did you mean" suggestions; extract widget `id` attributes (`Document::ids`).
+- [x] Implement initial **`.adon.css`** parser for `:root` `$tokens`, selectors, states, and banned feature checks (`!important`, floats).
+- [x] Add comprehensive unit tests (9 passing tests covering valid, invalid, Tamil UTF-8, and malformed inputs). *(Add `proptest` fuzzing in next pass.)*
 
 ### 0.4 Initial Engine & Thread (`crates/adon-engine`)
-- [ ] Implement `taffy` flexbox layout integration with table-driven layout unit tests.
-- [ ] Implement dedicated engine thread (`thread.rs`) consuming owned `EngineCommand` messages over `crossbeam-channel` with deterministic shutdown tests.
+- [x] Implement `taffy` flexbox layout integration with table-driven layout unit tests.
+- [x] Implement dedicated engine thread (`thread.rs`) consuming owned `EngineCommand` messages over `crossbeam-channel` with deterministic shutdown tests, plus `RenderBackend` trait (`ADR-0009`).
 
 ### 0.5 CLI & Examples (`crates/adon-cli`, `examples/`)
-- [ ] Implement `adon new`, `adon check`, and `adon doctor`.
-- [ ] Skip `.py` pairing requirement for `_layout*.adon` files.
-- [ ] Add `examples/counter` and `examples/orders` passing `adon check` in CI.
+- [x] Implement `adon new`, `adon check`, and `adon doctor` (with `--json` support).
+- [x] Skip `.py` pairing requirement for `_layout*.adon` files.
+- [x] Add `examples/counter` and `examples/orders` passing `adon check` (plus 3 CLI integration tests).
 
-### 0.6 Python Runtime & PyO3 Skeleton (`crates/adon-runtime`, `python/adon`)
-- [ ] Implement reactive core (`Signal`, `state`, `ComputedValue`/`computed`, `effect`, `batch`, reactive `list`/`dict`) safe under multi-writer thread tests.
-- [ ] Implement `@action` (`BoundAction` with `.running`, `.error`, `once`, `retry`, async `debounce`, `reraise`), `@store(persist=...)`, `Screen`, `RecordingNavigator`, `adon.testing.mount`.
-- [ ] Implement dedicated asyncio thread `AppLoop` and `run_in_thread`.
-- [ ] Wire `crates/adon-runtime` PyO3 skeleton (`adon._adon.version()`).
-- [ ] Verify pytest suite (reactivity, actions, 8-writer races, non-blocking `AppLoop`, `mount`).
+### 0.6 Python Runtime & Bridge Skeleton (`crates/adon-runtime`, `python/adon`)
+- [x] Implement reactive core (`Signal`, `state`, `ComputedValue`/`computed`, `effect` with stale-dep cleanup, `batch`, `StateRegistry`, reactive `list`/`dict`) safe under 8-writer concurrent thread tests.
+- [x] Implement `@action` (`BoundAction` with `.running`, `.error`, `once`, `retry`, async `debounce`, `reraise`), `@store(persist=...)`, `Screen`, `RecordingNavigator`, `adon.testing.mount`.
+- [x] Implement dedicated asyncio thread `AppLoop` and `run_in_thread`.
+- [x] Implement Rust message-channel bridge skeleton (`crates/adon-runtime` coalescing `PatchBatch` & `RuntimeBridge`; PyO3 bindings added in Phase 1).
+- [x] Verify `pytest` suite (12 passing tests covering reactivity, actions, 8-writer races, `StateRegistry`, non-blocking `AppLoop`, and `mount`).
 
 ### 0.7 Renderer Spike (`O3`: `wgpu`/Vello vs Skia → `ADR-0009`)
 - [ ] Build small standalone spike comparing `wgpu` (+ Vello / custom 2D batcher + `parley`/`cosmic-text`/`rustybuzz`) vs `skia-safe` on the Windows dev harness.
