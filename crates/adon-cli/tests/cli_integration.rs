@@ -106,6 +106,7 @@ fn build_android_stage_only_packages_counter_bundle_and_manifest() {
 
     let app_cfg = fs::read_to_string(stage_out.join("app/app_config.gradle.kts")).unwrap();
     assert!(app_cfg.contains("dev.adon.examples.counter"));
+    assert!(stage_out.join("gradle.properties").is_file());
     assert!(stage_out.join("app/src/main/kotlin/dev/adon/host/AdonActivity.kt").is_file());
     assert!(stage_out.join("app/src/main/AndroidManifest.xml").is_file());
 

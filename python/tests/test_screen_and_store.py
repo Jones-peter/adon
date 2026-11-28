@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from adon import Screen, action, state, store
 from adon.testing import mount
 
@@ -39,6 +38,7 @@ def test_store_persist_validation() -> None:
     assert AuthStore.__adon_store__ == {"persist": "secure"}  # type: ignore[attr-defined]
 
     with pytest.raises(ValueError, match="persist"):
+
         @store(persist="cloud")
         class BadStore:
             pass

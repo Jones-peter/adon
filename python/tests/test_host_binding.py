@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from adon import Screen, action, batch, state
 from adon.runtime import InMemorySink, ScreenHost, load_screen_class, resolve_expr, run_in_thread
 
@@ -21,8 +20,22 @@ def _counter_blueprint() -> tuple[str, int, int]:
         "widget_ids": {"count_label": 3, "inc_btn": 4},
         "tokens": {"$primary": "#4f46e5"},
         "nodes": [
-            {"id": 1, "tag": "Screen", "text_parts": [], "attrs": {}, "events": {}, "children": [2]},
-            {"id": 2, "tag": "Column", "text_parts": [], "attrs": {}, "events": {}, "children": [3, 4]},
+            {
+                "id": 1,
+                "tag": "Screen",
+                "text_parts": [],
+                "attrs": {},
+                "events": {},
+                "children": [2],
+            },
+            {
+                "id": 2,
+                "tag": "Column",
+                "text_parts": [],
+                "attrs": {},
+                "events": {},
+                "children": [3, 4],
+            },
             {
                 "id": 3,
                 "tag": "Text",

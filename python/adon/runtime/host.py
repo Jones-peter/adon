@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.machinery
 import importlib.util
 import inspect
 import json
@@ -16,7 +17,7 @@ from adon.action import BoundAction
 from adon.reactive import Effect, StateRegistry, batch, effect
 from adon.runtime.binding import render_template, resolve_expr
 from adon.runtime.loop import AppLoop
-from adon.screen import RecordingNavigator, Screen
+from adon.screen import RecordingNavigator, Screen, Widget
 
 
 class PatchSink(Protocol):
@@ -47,9 +48,7 @@ class InMemorySink:
 
 
 def load_screen_class(project_dir: str | Path, screen_name: str = "index") -> type[Screen]:
-    """Import ``screens/<screen_name>.py`` (or compiled ``.pyc``) and return its ``Screen`` subclass."""
-    import importlib.machinery
-
+    """Import ``screens/<screen_name>.py`` (or `.pyc`) and return its ``Screen`` subclass."""
     root = Path(project_dir).resolve()
     py_file = root / "screens" / f"{screen_name}.py"
     pyc_file = root / "screens" / f"{screen_name}.pyc"
@@ -100,7 +99,9 @@ class ScreenHost:
         widget_ids: dict[str, int] = self.blueprint.get("widget_ids", {})
         self.screen = screen_cls(navigator=RecordingNavigator(), ids=list(widget_ids.keys()))
         if self._registry is not None:
-            self._registry.bind(self.screen, scope=f"{screen_cls.__module__}.{screen_cls.__qualname__}")
+            self._registry.bind(
+                self.screen, scope=f"{screen_cls.__module__}.{screen_cls.__qualname__}"
+            )
 
         self._lock = threading.RLock()
         self._flush_depth = 0
@@ -162,7 +163,11 @@ class ScreenHost:
                 self._effects.append(effect(_watch_text))
 
             attrs = node.get("attrs", {})
-            if "visible" in attrs and isinstance(attrs["visible"], dict) and "Binding" in attrs["visible"]:
+            if (
+                "visible" in attrs
+                and isinstance(attrs["visible"], dict)
+                and "Binding" in attrs["visible"]
+            ):
                 expr = attrs["visible"]["Binding"]
 
                 def _watch_vis(nid: int = node_id, b_expr: str = expr) -> None:
@@ -170,57 +175,65 @@ class ScreenHost:
 
                 self._effects.append(effect(_watch_vis))
 
-            if "disabled" in attrs and isinstance(attrs["disabled"], dict) and "Binding" in attrs["disabled"]:
+            if (
+                "disabled" in attrs
+                and isinstance(attrs["disabled"], dict)
+                and "Binding" in attrs["disabled"]
+            ):
                 expr = attrs["disabled"]["Binding"]
 
                 def _watch_dis(nid: int = node_id, b_expr: str = expr) -> None:
-                    self._queue_patch("set_enabled", nid, not bool(resolve_expr(self.screen, b_expr)))
+                    self._queue_patch(
+                        "set_enabled", nid, not bool(resolve_expr(self.screen, b_expr))
+                    )
 
                 self._effects.append(effect(_watch_dis))
 
-            if "loading" in attrs and isinstance(attrs["loading"], dict) and "Binding" in attrs["loading"]:
+            if (
+                "loading" in attrs
+                and isinstance(attrs["loading"], dict)
+                and "Binding" in attrs["loading"]
+            ):
                 expr = attrs["loading"]["Binding"]
 
                 def _watch_load(nid: int = node_id, b_expr: str = expr) -> None:
-                    self._queue_patch("set_enabled", nid, not bool(resolve_expr(self.screen, b_expr)))
+                    self._queue_patch(
+                        "set_enabled", nid, not bool(resolve_expr(self.screen, b_expr))
+                    )
 
                 self._effects.append(effect(_watch_load))
+
+    def _bind_widget_prop(
+        self,
+        node_id: int,
+        widget: Widget,
+        prop: str,
+        patch_kind: str,
+        initial_default: Any,
+    ) -> None:
+        is_first = True
+
+        def _watch() -> None:
+            nonlocal is_first
+            val = getattr(widget, prop)
+            if is_first:
+                is_first = False
+                if val == initial_default and type(val) is type(initial_default):
+                    return
+            self._queue_patch(patch_kind, node_id, val)
+
+        self._effects.append(effect(_watch))
 
     def _bind_explicit_widgets(self, widget_ids: dict[str, int]) -> None:
         for wid, node_id in widget_ids.items():
             widget = getattr(self.screen.ui, wid)
-            node_id_int = int(node_id)
-
-            def _watch_w_text(nid: int = node_id_int, w: Any = widget, first: list[bool] = [True]) -> None:
-                val = w.text
-                if first[0]:
-                    first[0] = False
-                    if val == "":
-                        return
-                self._queue_patch("set_text", nid, val)
-
-            def _watch_w_visible(nid: int = node_id_int, w: Any = widget, first: list[bool] = [True]) -> None:
-                val = w.visible
-                if first[0]:
-                    first[0] = False
-                    if val is True:
-                        return
-                self._queue_patch("set_visible", nid, val)
-
-            def _watch_w_enabled(nid: int = node_id_int, w: Any = widget, first: list[bool] = [True]) -> None:
-                val = w.enabled
-                if first[0]:
-                    first[0] = False
-                    if val is True:
-                        return
-                self._queue_patch("set_enabled", nid, val)
-
-            self._effects.append(effect(_watch_w_text))
-            self._effects.append(effect(_watch_w_visible))
-            self._effects.append(effect(_watch_w_enabled))
+            nid = int(node_id)
+            self._bind_widget_prop(nid, widget, "text", "set_text", "")
+            self._bind_widget_prop(nid, widget, "visible", "set_visible", True)
+            self._bind_widget_prop(nid, widget, "enabled", "set_enabled", True)
 
     def dispatch_event(self, event_kind: str, node_id: int, payload: str = "") -> bool:
-        """Route a Rust ``UiEvent`` (e.g. ``tap`` -> ``on_tap``) to the Python handler on ``AppLoop``."""
+        """Route a Rust ``UiEvent`` (e.g. ``tap``) to the Python handler on ``AppLoop``."""
         event_key = f"on_{event_kind}" if not event_kind.startswith("on_") else event_kind
         handler_name = self._events_by_node.get(node_id, {}).get(event_key)
         if not handler_name:

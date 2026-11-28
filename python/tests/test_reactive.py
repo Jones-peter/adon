@@ -63,12 +63,16 @@ def test_effect_cleans_stale_dependencies() -> None:
 
 def test_reactive_containers_notify_in_place() -> None:
     class Bag:
-        items: list[str] = state([])  # type: ignore[assignment]
-        meta: dict[str, int] = state({})  # type: ignore[assignment]
+        items: list[str] = state([])
+        meta: dict[str, int] = state({})
 
     bag = Bag()
     hits = 0
-    eff = effect(lambda: (len(bag.items), len(bag.meta)))
+
+    def touch() -> None:
+        _ = (len(bag.items), len(bag.meta))
+
+    eff = effect(touch)
 
     def counter() -> None:
         nonlocal hits

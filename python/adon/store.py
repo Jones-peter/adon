@@ -18,7 +18,7 @@ def store(cls: C | None = None, *, persist: str = "memory") -> Any:
         raise ValueError("persist must be 'memory', 'disk' or 'secure'")
 
     def wrap(c: C) -> C:
-        c.__adon_store__ = {"persist": persist}  # type: ignore[attr-defined]
+        c.__adon_store__ = {"persist": persist}
         return c
 
     return wrap(cls) if cls is not None else wrap

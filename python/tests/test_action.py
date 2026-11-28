@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from adon import action, state
 
 
@@ -31,6 +30,7 @@ def test_sync_action_captures_error_and_reraise() -> None:
 
 def test_sync_debounce_raises_type_error() -> None:
     with pytest.raises(TypeError, match="async"):
+
         class Bad:
             @action(debounce=0.1)
             def sync_fn(self) -> None:

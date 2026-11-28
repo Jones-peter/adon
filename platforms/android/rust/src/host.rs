@@ -646,7 +646,14 @@ mod tests {
         // Verify surface destroy/recreate keeps Python count intact and renders offscreen Vulkan GPU frame.
         host.on_surface_destroyed();
         host.on_surface_created(1080, 2400, 3.0);
-        let mut backend = WgpuVelloBackend::new_headless().expect("init GPU backend");
+        let mut backend = match WgpuVelloBackend::new_headless() {
+            Ok(b) => b,
+            Err(err) if std::env::var_os("CI").is_some() => {
+                eprintln!("skipping GPU render assertion on headless CI without compute GPU: {err}");
+                return;
+            }
+            Err(err) => panic!("init GPU backend: {err}"),
+        };
         let rgba = host.render_headless_rgba(&mut backend).expect("render Android headless frame");
         assert_eq!(rgba.len(), 1080 * 2400 * 4);
     }
