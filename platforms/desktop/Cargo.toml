@@ -1,0 +1,15 @@
+[package]
+name = "adon-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "adon-desktop"
+path = "src/main.rs"
+
+[dependencies]
+adon-engine = { path = "../../crates/adon-engine", features = ["gpu"] }
+pollster.workspace = true
+winit.workspace = true

@@ -5,20 +5,26 @@ members = [
     "crates/adon-engine",
     "crates/adon-runtime",
     "crates/adon-cli",
+    "platforms/desktop",
 ]
 
 [workspace.package]
 version = "0.1.0-dev"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-rust-version = "1.85"
+rust-version = "1.88"
 
 [workspace.dependencies]
 crossbeam-channel = "0.5"
+parley = "0.13"
+png = "0.18"
+pollster = "1.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 strsim = "0.11"
 taffy = "0.7"
 thiserror = "2"
 toml = "0.8"
+vello = "0.12"
 walkdir = "2"
+winit = "0.30"

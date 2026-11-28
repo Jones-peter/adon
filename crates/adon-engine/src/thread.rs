@@ -1,8 +1,9 @@
 //! Dedicated OS thread owning the retained scene and layout pass.
 
 use crate::backend::{NullRenderBackend, RenderBackend, RenderStats};
-use crate::layout::{compute_layout, LayoutRect};
+use crate::layout::{compute_layout_with_text, LayoutRect};
 use crate::scene::{NodeId, SceneTree};
+use crate::text::TextEngine;
 use crossbeam_channel::{unbounded, Receiver, RecvTimeoutError, Sender};
 use std::collections::HashMap;
 use std::thread::{self, JoinHandle};
@@ -28,7 +29,7 @@ pub enum EngineCommand {
         /// New visibility state.
         visible: bool,
     },
-    /// Runs `taffy` layout and a render pass for the given viewport size.
+    /// Runs `taffy` + `Parley` layout and a render pass for the given viewport size.
     ComputeLayout {
         /// Viewport width in logical pixels.
         width: f32,
@@ -118,6 +119,7 @@ impl Drop for EngineHandle {
 
 fn engine_loop(rx: Receiver<EngineCommand>, tx: Sender<EngineEvent>) {
     let mut tree = SceneTree::new();
+    let mut text_engine = TextEngine::new();
     let mut backend = NullRenderBackend::default();
 
     while let Ok(cmd) = rx.recv() {
@@ -131,20 +133,22 @@ fn engine_loop(rx: Receiver<EngineCommand>, tx: Sender<EngineEvent>) {
             EngineCommand::SetVisible { id, visible } => {
                 tree.set_visible(id, visible);
             }
-            EngineCommand::ComputeLayout { width, height } => match compute_layout(&tree, width, height) {
-                Ok(rects) => match backend.render(&tree, &rects) {
-                    Ok(stats) => {
-                        tree.dirty = false;
-                        let _ = tx.send(EngineEvent::LayoutReady { rects, stats });
-                    }
+            EngineCommand::ComputeLayout { width, height } => {
+                match compute_layout_with_text(&tree, &mut text_engine, width, height) {
+                    Ok(rects) => match backend.render(&tree, &rects) {
+                        Ok(stats) => {
+                            tree.dirty = false;
+                            let _ = tx.send(EngineEvent::LayoutReady { rects, stats });
+                        }
+                        Err(err) => {
+                            let _ = tx.send(EngineEvent::Error(err));
+                        }
+                    },
                     Err(err) => {
-                        let _ = tx.send(EngineEvent::Error(err));
+                        let _ = tx.send(EngineEvent::Error(err.to_string()));
                     }
-                },
-                Err(err) => {
-                    let _ = tx.send(EngineEvent::Error(err.to_string()));
                 }
-            },
+            }
             EngineCommand::Ping(seq) => {
                 let _ = tx.send(EngineEvent::Pong(seq));
             }
@@ -173,6 +177,7 @@ mod tests {
             padding: 12.0,
             gap: 8.0,
             direction: FlexDirection::Column,
+            ..BoxStyle::default()
         };
         root.children = vec![NodeId(2)];
         let mut btn = SceneNode::new(NodeId(2), "Button");

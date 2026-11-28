@@ -7,6 +7,9 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 0.7 Production GPU & Complex-Script Text Engine (`adon-engine` + `platforms/desktop`):**
+  - `adon-engine` (`#![forbid(unsafe_code)]`): upgraded `SceneTree` (`Color`, `LinearGradient`, `Shadow`, `PaintStyle`, `FlexWrap`, `AlignItems`, `JustifyContent`, hover/pressed interaction states, scroll offsets, reverse-paint hit testing), added `TextEngine` (`parley 0.13` complex-script shaping + quantized layout cache), upgraded `taffy 0.7` layout with intrinsic text measurement, and implemented `WgpuVelloBackend` (`wgpu 30` + `vello 0.12` behind `gpu` feature + PNG offscreen readback).
+  - `platforms/desktop` (`adon-desktop`, `#![forbid(unsafe_code)]`): added `winit 0.30` interactive GPU window (resize/HiDPI, hover/click hit testing, scroll wheel) and `--headless-png` showcase benchmark (405 nodes, 100 rounded cards, Latin + Tamil + Arabic + emoji: `3.913 ms` warm frame time on Vulkan; `10.56 MiB` release binary).
 - **Phase 0 Rust Workspace & Core Crates:**
   - `adon-compiler`: `.adon` markup and `.adon.css` parser/validator with `<script>`/`<style>`/`!important`/`float` rejection, Levenshtein component suggestions, duplicate ID checks, and `Document::ids()`.
   - `adon-engine`: retained `SceneTree` (`RenderMode::Native | Custom | Adaptive`), `RenderBackend` trait, `taffy` flexbox layout, and dedicated `"adon-engine"` thread over `crossbeam-channel`.

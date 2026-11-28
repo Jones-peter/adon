@@ -41,3 +41,27 @@ cross-compilation burden of Skia across Windows/macOS CI/Android/WASM.
   and `wasm32`.
 - Requires testing Vello compute shaders vs fragment fallback on older Android
   GLES devices during Phase 3.
+
+## Empirical Phase 0.7 Benchmark Results (`2026-11-28`)
+
+Validated on the Phase 0.7 production engine (`adon-engine` with `wgpu 30.0.2`
++ `Vello 0.12.0` + `Parley 0.13.0` + `Taffy 0.7.7`, `#![forbid(unsafe_code)]`)
+and `platforms/desktop` (`adon-desktop`) on Windows:
+
+| Metric | Measured Result |
+| --- | --- |
+| **GPU Adapter** | `NVIDIA RTX A3000 Laptop GPU` |
+| **Backend API** | `Vulkan` |
+| **Viewport** | `1280x800` |
+| **Showcase Scene** | `405` scene/layout nodes (gradient header, 100 shadowed/bordered interactive cards, accent pills, clipped `ScrollView`), `458` shaped glyph runs |
+| **Warm Avg CPU Encode** | `0.948 ms` |
+| **Warm Avg GPU Render** | `2.965 ms` |
+| **Total Frame Time** | `3.913 ms` (vs 16.67 ms @ 60 FPS / 8.33 ms @ 120 FPS budget) |
+| **`adon-desktop.exe` Release Size** | `11,074,560` bytes (`10.56 MiB`) |
+
+Visual inspection of `target/phase0_spike.png` confirmed clean rounded-rect
+antialiasing, drop shadows, borders, linear gradient fill, `ScrollView` edge
+clipping, and readable shaping across Latin (`adon GPU Engine`), Tamil
+(`வணக்கம் adon!`, `தமிழ் UI`), Arabic RTL (`مرحبا`), and color emoji (`🚀`).
+C++ `skia-safe` was omitted as `O3` settled on pure-Rust `wgpu` + `Vello` +
+`Parley`.

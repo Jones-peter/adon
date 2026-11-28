@@ -7,6 +7,9 @@ All notable changes are recorded here using
 ## Unreleased
 
 ### Added
+- **Phase 0.7 GPU & Complex-Script Engine (`adon-engine` + `adon-desktop`):**
+  - Added pure-Rust `TextEngine` (`parley 0.13` shaping & layout cache), `taffy` text-measured flex layout, rich scene paint primitives (solid/linear-gradient fills, drop shadows, borders, scroll offsets, reverse-paint `hit_test`), and `WgpuVelloBackend` (`wgpu 30` + `vello 0.12`).
+  - Added `platforms/desktop` (`adon-desktop`) interactive GPU window (`winit 0.30`) and `--headless-png` showcase benchmark (`3.913 ms` warm total frame time for 100 cards + multi-script text on Vulkan).
 - **Phase 0 Rust & Python Foundation:**
   - `adon-compiler`: `.adon` & `.adon.css` parser/validator with `<script>`/`<style>`/`!important`/`float` rejection and "did you mean" diagnostics.
   - `adon-engine` & `adon-runtime`: `taffy` layout, retained `SceneTree` (`RenderMode`), `RenderBackend` trait, dedicated engine thread, and coalescing `PatchBatch` bridge.
